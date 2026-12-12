@@ -476,6 +476,19 @@ void FlatStyle::drawControl(ControlElement element, const QStyleOption *option, 
         QStyleOptionMenuItem plain = *menuItem;
         // Hovered items are selected in a menu bar that follows the mouse; some apps only say the mouse is over.
         const bool active = (option->state & (State_Selected | State_MouseOver)) && isEnabled(option);
+        if (active && widget && widget->property("_themeMyGnomeKritaMenuBar").toBool()) {
+            // The active menu follows the accent and its matching foreground, including on light schemes.
+            painter->fillRect(option->rect, option->palette.brush(QPalette::Window));
+            fillRounded(painter, QRectF(option->rect).adjusted(1, 2, -1, -2), m_scheme.radius,
+                        option->palette.color(QPalette::Highlight));
+            const int flags = Qt::AlignCenter | Qt::TextShowMnemonic
+                | (styleHint(SH_UnderlineShortcut, option, widget) ? 0 : Qt::TextHideMnemonic);
+            if (menuItem->icon.isNull())
+                drawItemText(painter, option->rect, flags, option->palette, true, menuItem->text, QPalette::HighlightedText);
+            else
+                drawItemPixmap(painter, option->rect, Qt::AlignCenter, menuItem->icon.pixmap(pixelMetric(PM_SmallIconSize)));
+            return;
+        }
         plain.state &= ~(State_Selected | State_Sunken | State_MouseOver);
         // Fusion draws a line under each item: not in a flat menu bar.
         painter->save();

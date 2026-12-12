@@ -7,8 +7,15 @@
 #include <QFileSystemWatcher>
 #include <QIcon>
 #include <QLibraryInfo>
+#include <QMenu>
+#include <QMenuBar>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QStyle>
 #include <QTimer>
+#include <QToolBar>
 #include <QWidget>
+#include <dlfcn.h>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include "../symbolic_icon_engine/symbolic_icon_engine.h"
 #endif
@@ -65,7 +72,7 @@ PlatformTheme::PlatformTheme()
     useKdeQuickStyle();
     // Windows take their alpha channel when Qt makes them, before any style sees them: they are made translucent
     // as they are built, which this theme, built before any window, sees.
-    if (m_scheme.valid && m_scheme.opacity < 100 && !m_scheme.isOpaqueApp())
+    if ((m_scheme.valid && m_scheme.opacity < 100 && !m_scheme.isOpaqueApp()) || isKrita())
         QCoreApplication::instance()->installEventFilter(this);
     // The theme is made while the application is being built, before it has an event loop to watch files with.
     QMetaObject::invokeMethod(this, [this] { watch(); }, Qt::QueuedConnection);
@@ -75,6 +82,14 @@ PlatformTheme::~PlatformTheme() = default;
 
 bool PlatformTheme::eventFilter(QObject *object, QEvent *event)
 {
+    if (isKrita() && m_scheme.valid && event->type() == QEvent::Show && object->inherits("KisMainWindow")
+        && !object->property("_themeMyGnomeKritaInitialized").toBool()) {
+        object->setProperty("_themeMyGnomeKritaInitialized", true);
+        // Krita selects its own theme while constructing each main window, after Qt loaded our palette.
+        QMetaObject::invokeMethod(this, [this] { updateKrita(); }, Qt::QueuedConnection);
+    }
+    if (!m_scheme.valid || m_scheme.opacity >= 100 || m_scheme.isOpaqueApp())
+        return false;
     if (!object->isWidgetType() || (event->type() != QEvent::Create && event->type() != QEvent::ParentChange))
         return false;
     auto *widget = static_cast<QWidget *>(object);
@@ -92,6 +107,76 @@ bool PlatformTheme::eventFilter(QObject *object, QEvent *event)
         widget->setProperty(TRANSLUCENT_PROPERTY, QVariant());
     }
     return false;
+}
+
+bool PlatformTheme::isKrita()
+{
+    return QFileInfo(QCoreApplication::applicationFilePath()).fileName().compare(QLatin1String("krita"), Qt::CaseInsensitive) == 0;
+}
+
+void PlatformTheme::updateKrita() const
+{
+    // Krita can select Breeze after Qt loads the platform theme. Breeze keeps a separate header
+    // palette for the menu bar and toolbars, so use the style that reads the extension's palette.
+    if (QApplication::style()->inherits("Breeze::Style")
+        || QApplication::style()->objectName().compare(QLatin1String("Breeze"), Qt::CaseInsensitive) == 0)
+        QApplication::setStyle(STYLES.constFirst());
+
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QLatin1String("/kdeglobals");
+    // QSettings maps an INI [General] section to its root group.
+    const QString name = QSettings(config, QSettings::IniFormat).value(QStringLiteral("ColorScheme")).toString();
+    QString schemePath;
+    if (name.startsWith(QLatin1String("ThemeMyGnome-")) && !name.contains(QLatin1Char('/'))) {
+        schemePath = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+            QStringLiteral("color-schemes/") + name + QLatin1String(".colors"));
+        if (!schemePath.isEmpty())
+            qApp->setProperty("KDE_COLOR_SCHEME_PATH", schemePath);
+    }
+
+    // Krita caches recolored icons separately from Qt and clears them before changing its own theme.
+    using ClearIconCache = void (*)();
+    const auto clearIcons = reinterpret_cast<ClearIconCache>(dlsym(RTLD_DEFAULT, "_ZN12KisIconUtils14clearIconCacheEv"));
+    if (clearIcons)
+        clearIcons();
+    // KDE can install class palettes which take precedence over the application palette.
+    QApplication::setPalette(m_scheme.palette, "QMenuBar");
+    QApplication::setPalette(m_scheme.palette, "QMenu");
+    QApplication::setPalette(m_scheme.palette, "QToolBar");
+    QApplication::setPalette(m_scheme.palette, "KisSliderSpinBox");
+    QApplication::setPalette(m_scheme.palette, "KisDoubleSliderSpinBox");
+    QApplication::setPalette(m_scheme.palette);
+    if (!schemePath.isEmpty()) {
+        // Krita 6's QML controls read the scheme file and listen to this notifier.
+        using NotifierInstance = QObject *(*)();
+        const auto instance = reinterpret_cast<NotifierInstance>(dlsym(RTLD_DEFAULT, "_ZN17KisConfigNotifier8instanceEv"));
+        if (QObject *notifier = instance ? instance() : nullptr) {
+            if (notifier->metaObject()->indexOfSignal("signalColorThemeChanged(QString)") >= 0)
+                QMetaObject::invokeMethod(notifier, "signalColorThemeChanged", Qt::DirectConnection, Q_ARG(QString, schemePath));
+        }
+    }
+    // Krita explicitly sets palettes on its document area and refreshes its own icons and views in this slot.
+    for (QWidget *window : QApplication::topLevelWidgets()) {
+        if (window->inherits("KisMainWindow")) {
+            window->setPalette(m_scheme.palette);
+            for (QMenuBar *menu : window->findChildren<QMenuBar *>()) {
+                menu->setProperty("_themeMyGnomeKritaMenuBar", true);
+                menu->setPalette(m_scheme.palette);
+            }
+            for (QMenu *menu : window->findChildren<QMenu *>())
+                menu->setPalette(m_scheme.palette);
+            for (QToolBar *bar : window->findChildren<QToolBar *>())
+                bar->setPalette(m_scheme.palette);
+            for (QWidget *child : window->findChildren<QWidget *>()) {
+                if (child->inherits("KisSliderSpinBox") || child->inherits("KisDoubleSliderSpinBox"))
+                    child->setPalette(m_scheme.palette);
+            }
+            QMetaObject::invokeMethod(window, "updateTheme", Qt::DirectConnection);
+            // Krita emits this separately from updateTheme(). The welcome page uses it to
+            // regenerate text styles and icons when switching between dark and light schemes.
+            if (window->metaObject()->indexOfSignal("themeChanged()") >= 0)
+                QMetaObject::invokeMethod(window, "themeChanged", Qt::DirectConnection);
+        }
+    }
 }
 
 const QPalette *PlatformTheme::palette(Palette type) const
@@ -272,4 +357,6 @@ void PlatformTheme::reload()
     QApplication::setPalette(m_scheme.palette);
     QWindowSystemInterface::handleThemeChange(nullptr);
 #endif
+    if (isKrita())
+        updateKrita();
 }

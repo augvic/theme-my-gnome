@@ -911,6 +911,27 @@ files.removeTree(shellScratch);
         const [look, windows] = (stdout ?? '').trim().split('\n');
         same('a Qt 6 app takes the style, the palette and the font', look, 'thememygnome #10202a #e66100 Inter "Display"', stderr);
         same('in a translucent scheme its windows are made translucent as they are built, not a button put in one', windows, 'True False', stderr);
+
+        // A small Qt app named krita simulates its own startup palette and the main window's theme refresh slot.
+        const run = argv => {
+            const child = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+            const [, out, err] = child.communicate_utf8(null, null);
+            return { ok: child.get_successful(), out: out ?? '', err: err ?? '' };
+        };
+        const probeBuild = `${realScratch}/krita-probe`;
+        const configure = run(['cmake', '-S', `${project}/tests/fixtures/krita_probe`, '-B', probeBuild]);
+        const compile = configure.ok ? run(['cmake', '--build', probeBuild]) : configure;
+        check('the Krita palette probe builds', compile.ok, compile.err);
+        if (compile.ok) {
+            files.writeText(`${realScratch}/config/kdeglobals`, '[General]\nColorScheme=ThemeMyGnome-test\n');
+            files.writeText(`${realScratch}/data/color-schemes/ThemeMyGnome-test.colors`, '[General]\nName=Test\n');
+            launcher.setenv('XDG_CONFIG_HOME', `${realScratch}/config`, true);
+            launcher.setenv('XDG_DATA_HOME', `${realScratch}/data`, true);
+            const krita = launcher.spawnv([`${probeBuild}/krita`]);
+            const [, output, errors] = krita.communicate_utf8(null, null);
+            same('Krita follows the scheme on startup and when it changes', (output ?? '').trim(),
+                'startup #10202a #10202a #10202a #10202a #e66100 #e66100 1 1 1 1\nreload #abcdef #abcdef #abcdef #abcdef #abcdef #abcdef 2 2 2 2', errors);
+        }
     } else {
         print('skip the real Qt library: CMake, Qt 6 or PyQt6 missing');
     }

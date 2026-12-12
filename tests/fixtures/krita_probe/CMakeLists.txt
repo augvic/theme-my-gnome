@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(probe LANGUAGES CXX)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+add_executable(krita main.cpp)
+set_target_properties(krita PROPERTIES ENABLE_EXPORTS ON)
+target_link_libraries(krita PRIVATE Qt6::Widgets)

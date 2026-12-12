@@ -106,8 +106,8 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         // After GTK 4's stylesheet, which the title bars of X11 apps read when their process starts.
         new backends.X11Frames(new environment.ProcessLauncher(), new Gio.Credentials().get_unix_user()),
         // Before the session's variables, which point Qt apps at the library once it is built.
-        new backends.QtTheme(configuration, qtThemeBuilder, new QtPaletteBuilder(math), math, fonts, files, gsettings),
         new backends.KdeApplications(configuration, ini, fonts, new backends.KdeSchemeWriter(configuration, kdeSchemes, ini, math, files, schemeBuilder), bus, files),
+        new backends.QtTheme(configuration, qtThemeBuilder, new QtPaletteBuilder(math), math, fonts, files, gsettings),
         new backends.Flatpak(configuration, ini, files),
         new backends.CursorFallback(configuration, ini),
         new backends.SessionEnvironment(configuration, files, bus, qtThemeBuilder),

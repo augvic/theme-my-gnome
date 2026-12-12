@@ -45,6 +45,8 @@ private:
     void watch();
     void reload();
     void followKdeScheme() const;
+    void updateKrita() const;
+    static bool isKrita();
     QPlatformTheme *portal() const;
     void awaitPortal() const;
     QPlatformTheme *fileDialogs(DialogType type) const;

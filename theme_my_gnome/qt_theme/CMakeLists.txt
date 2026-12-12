@@ -28,7 +28,7 @@ add_library(thememygnome MODULE platform_theme/platform_theme.cpp platform_theme
 if(QT_MAJOR EQUAL 6)
     target_sources(thememygnome PRIVATE symbolic_icon_engine/symbolic_icon_engine.cpp)
 endif()
-target_link_libraries(thememygnome PRIVATE scheme_file Qt${QT_MAJOR}::Widgets Qt${QT_MAJOR}::DBus ${QT_GUI_PRIVATE})
+target_link_libraries(thememygnome PRIVATE scheme_file Qt${QT_MAJOR}::Widgets Qt${QT_MAJOR}::DBus ${QT_GUI_PRIVATE} ${CMAKE_DL_LIBS})
 if(QT_MAJOR EQUAL 5)
     target_include_directories(thememygnome PRIVATE ${Qt5Gui_PRIVATE_INCLUDE_DIRS} ${Qt5ThemeSupport_PRIVATE_INCLUDE_DIRS})
 endif()
