@@ -116,7 +116,9 @@ export class ReopenApps {
 
     /**
      * Apps whose processes show no window. Only an app that was started in the background (at login, or as a service)
-     * is started that way again; others are opened anew the next time the user opens them.
+     * is started that way again; others are opened anew the next time the user opens them. An app is known by its
+     * unit, or else by its program: a unit made for a bare command (app-gnome-'/usr/bin/easyeffects'-1.scope, as a
+     * command started without its desktop entry gets) names no app.
      */
     background(shown: ReadonlySet<string>, windowPids: ReadonlySet<number>, includePreferences = false): AppRelaunch[] {
         const grouped = new Map<string, AppProcess[]>();
@@ -130,12 +132,13 @@ export class ReopenApps {
             if (restarting.length === 0)
                 continue;
             const main = restarting[0]!;
-            const entry = main.service ? this.backgroundEntry(app) ?? this.desktopEntries.findByProgram(main.command[0] ?? '') : this.backgroundEntry(app);
+            // D-Bus names the app it started; a program it started under another name is a desktop service (goa-daemon).
+            const entry = this.backgroundEntry(app) ?? (main.dbusActivated ? null : this.programEntry(main));
             // A terminal without a window may still run commands in the background: it is left alone.
             if (entry === null || shown.has(entry.identifier) || !this.canRestart(entry) || this.isTerminal(entry))
                 continue;
             // A service of its own is started again by systemd, as at login.
-            const command = !main.dbusActivated && !main.service && this.startedInBackground(entry, main) ? main.command : [];
+            const command = !main.dbusActivated && !main.service ? this.backgroundCommand(entry, main) : [];
             relaunches.push({
                 app, name: entry.name, desktopFile: entry.path, command, windows: [], pids: restarting.map(process => process.pid), background: true,
                 ...(main.service ? { service: main.service } : {}),
@@ -180,8 +183,39 @@ export class ReopenApps {
         });
     }
 
-    startedInBackground(entry: DesktopEntry, process: AppProcess): boolean {
-        return process.command.some(word => BACKGROUND_OPTIONS.has(word)) || this.autostart.some(folder => this.fileSystem.isFile(`${folder}/${entry.identifier}`));
+    /** The entry of the program a process runs, unless the program runs other programs (isInterpreter). */
+    programEntry(process: AppProcess): DesktopEntry | null {
+        const program = process.command[0] ?? '';
+        return program && !this.isInterpreter(program) ? this.desktopEntries.findByProgram(program) : null;
+    }
+
+    /**
+     * How an app with no window starts again in the background: as it starts at login, when it does, since the
+     * command it runs now may be the one its menu entry opens a window with (EasyEffects started from the menu and
+     * closed to the background); or as it was started, with an option that keeps its window away. Empty when it was
+     * started neither way.
+     */
+    backgroundCommand(entry: DesktopEntry, process: AppProcess): string[] {
+        const atLogin = this.autostartEntry(entry);
+        if (atLogin !== null)
+            return [...atLogin.command];
+        return process.command.some(word => BACKGROUND_OPTIONS.has(word)) ? [...process.command] : [];
+    }
+
+    /**
+     * The app's own entry in the autostart folders, the user's first: one the user turned off (Hidden, or GNOME's
+     * X-GNOME-Autostart-enabled) also turns off the system's.
+     */
+    autostartEntry(entry: DesktopEntry): DesktopEntry | null {
+        for (const folder of this.autostart) {
+            const path = `${folder}/${entry.identifier}`;
+            if (!this.fileSystem.isFile(path))
+                continue;
+            const section = this.desktopEntries.section(path);
+            const off = (section['Hidden'] ?? '').trim().toLowerCase() === 'true' || (section['X-GNOME-Autostart-enabled'] ?? '').trim().toLowerCase() === 'false';
+            return off ? null : this.desktopEntries.read(path);
+        }
+        return null;
     }
 
     /** Runs the operation with those apps ended, and starts them again after it. */

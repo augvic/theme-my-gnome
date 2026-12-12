@@ -1283,6 +1283,33 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     }
     files.removeTree(proc);
 
+    // EasyEffects with its window closed, started by a bare command: its unit names no app, so it is known by its program,
+    // and comes back as it starts at login, in the background, rather than with the window its menu command opens.
+    entryFile('com.github.wwmm.easyeffects.desktop', 'Name=Easy Effects\nExec=easyeffects\n');
+    processFolder(50, 'libQt6Widgets', "app-gnome-\\x27\\x2fusr\\x2fbin\\x2feasyeffects\\x27-50.scope", '/usr/bin/easyeffects');
+    processFolder(51, 'libQt6Widgets', 'app-gnome-python3-51.scope', 'python3 /usr/bin/easyeffects');
+    entryFile('org.gnome.goa-daemon.desktop', 'Name=Online Accounts\nExec=/usr/lib/goa-daemon\nNoDisplay=true\n');
+    processFolder(53, 'libgtk-4.so', 'dbus-:1.2-org.gnome.OnlineAccounts@0.service', '/usr/lib/goa-daemon');
+    {
+        const atLogin = `${home}/autostart-easyeffects`;
+        files.writeText(`${atLogin}/com.github.wwmm.easyeffects.desktop`, '[Desktop Entry]\nExec=easyeffects --hide-window --service-mode\n');
+        const { reopen, control, launcher } = setup({ autostart: [atLogin] });
+        const relaunches = reopen.candidates();
+        same('an app in the background in a unit that names no app is known by its program, never through an interpreter nor for D-Bus',
+            relaunches.map(relaunch => [relaunch.name, relaunch.pids, relaunch.command, relaunch.background]),
+            [['Easy Effects', [50], ['easyeffects', '--hide-window', '--service-mode'], true]]);
+        await reopen.around(relaunches, async () => {});
+        same('and it is ended and started again in the background, as at login', [control.killed, launcher.started],
+            [[50], [['easyeffects', '--hide-window', '--service-mode']]]);
+        files.writeText(`${home}/autostart-off/com.github.wwmm.easyeffects.desktop`, '[Desktop Entry]\nExec=easyeffects --hide-window\nHidden=true\n');
+        processFolder(52, 'libQt6Widgets', 'app-gnome-com.github.wwmm.easyeffects-52.scope', 'easyeffects');
+        same('a start at login the user turned off is not used, nor the command that opens its window',
+            setup({ autostart: [`${home}/autostart-off`, atLogin] }).reopen.candidates().map(relaunch => [relaunch.name, relaunch.command]), [['Easy Effects', []]]);
+        files.removeTree(atLogin);
+        files.removeTree(`${home}/autostart-off`);
+    }
+    files.removeTree(proc);
+
     // Firefox reads its stylesheets once: it is ended and opened again, told to restore its windows and tabs.
     processFolder(40, 'libxul', 'app-gnome-firefox-40.scope', 'firefox', '/usr/lib/firefox/firefox');
     processFolder(41, 'libxul', 'app-gnome-firefox-40.scope', 'firefox -contentproc', '/usr/lib/firefox/firefox');
