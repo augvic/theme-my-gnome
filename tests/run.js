@@ -268,7 +268,13 @@ for (const round of parity.targets_gnome_gtk) {
         choices = new ToolkitChoices({ ...choices, gtkSchemeTheme: '', gtkSchemeBase: '' });
     for (const target of targets)
         target.apply(appearance, choices);
-    const rawWritten = Object.fromEntries(walk(scratch).map(([name, path]) => [name, files.readText(path).replaceAll(system, '<system>')]));
+    const everything = Object.fromEntries(walk(scratch).map(([name, path]) => [name, files.readText(path).replaceAll(system, '<system>')]));
+    // The scheme theme carries its own copy of adw-gtk3, which Flatpak apps can see where /usr/share/themes is not.
+    const copies = Object.keys(everything).filter(name => name.includes('/base/'));
+    for (const name of copies)
+        check(`${round.scheme}: ${name} is adw-gtk3's own`, everything[name] === files.readText(`${system}/usr-share/themes/adw-gtk3-dark/${name.slice(name.indexOf('/gtk-') + 1).replace('/base/', '/')}`));
+    check(`${round.scheme}: adw-gtk3 copied for GTK 3 and 4`, round.plain_gtk || copies.length === 2);
+    const rawWritten = Object.fromEntries(Object.entries(everything).filter(([name]) => !copies.includes(name)));
     const written = Object.fromEntries(Object.entries(rawWritten).map(([name, text]) => [name, historicalGtk(text)]));
     const generatedStyles = Object.values(rawWritten).join('\n');
     check(`${round.scheme}: GTK3 applies the selected accent`, accents.gtk3Rules(appearance.colors.accent).every(rule => generatedStyles.includes(rule)));
@@ -443,6 +449,23 @@ const moreTargets = [
     const pattern = new RegExp(pkill[6]);
     check('x11 frames pattern', ['/usr/lib/mutter-x11-frames', '/usr/libexec/mutter-x11-frames', 'mutter-x11-frames --x']
         .every(line => pattern.test(line)) && !['vim /usr/lib/mutter-x11-frames', '/usr/lib/mutter-x11-frames-old'].some(line => pattern.test(line)));
+}
+{
+    // Flatpak apps: the global override lets them read the look, keeping the user's own entries.
+    const flatpakScratch = GLib.dir_make_tmp('theme-my-gnome-XXXXXX');
+    const flatpakConfiguration = new Configuration({ HOME: flatpakScratch, THEME_MY_GNOME_SYSTEM_ROOT: flatpakScratch });
+    const flatpak = new backends.Flatpak(flatpakConfiguration, ini, files);
+    check('flatpak unavailable without an installation', !flatpak.isAvailable());
+    files.writeText(flatpak.path, '[Context]\nfilesystems=~/Games:ro;!xdg-config/gtk-3.0;\n\n[Environment]\nMY_VARIABLE=1\n');
+    check('flatpak available with a user installation', flatpak.isAvailable());
+    flatpak.apply();
+    flatpak.apply();
+    same('flatpak global override', files.readText(flatpak.path),
+        '[Context]\nfilesystems=~/Games:ro;!xdg-config/gtk-3.0;xdg-config/gtk-4.0:ro;xdg-data/themes:ro;xdg-config/kdeglobals:ro;\n'
+        + 'unset-environment=QT_PLUGIN_PATH;QT_WAYLAND_DECORATION;\n\n'
+        + '[Environment]\nMY_VARIABLE=1\nQT_QPA_PLATFORMTHEME=kde\nQT_PLUGIN_PATH=\nQT_WAYLAND_DECORATION=\n');
+    same('flatpak override kept by backups', flatpak.managedFiles(), [`${flatpakScratch}/.local/share/flatpak/overrides/global`]);
+    files.removeTree(flatpakScratch);
 }
 files.removeTree(moreScratch);
 

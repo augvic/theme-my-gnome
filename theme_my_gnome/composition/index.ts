@@ -108,6 +108,7 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         // Before the session's variables, which point Qt apps at the library once it is built.
         new backends.QtTheme(configuration, qtThemeBuilder, new QtPaletteBuilder(math), math, fonts, files, gsettings),
         new backends.KdeApplications(configuration, ini, fonts, new backends.KdeSchemeWriter(configuration, kdeSchemes, ini, math, files, schemeBuilder), bus, files),
+        new backends.Flatpak(configuration, ini, files),
         new backends.CursorFallback(configuration, ini),
         new backends.SessionEnvironment(configuration, files, bus, qtThemeBuilder),
         new backends.Fontconfig(configuration, fonts, files, new environment.ProcessLauncher()),
