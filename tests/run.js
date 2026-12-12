@@ -432,6 +432,18 @@ const moreTargets = [
     new backends.Fontconfig(moreConfiguration, fonts, files, { spawn: argv => launched.push(argv) }).restoreSettings();
     same('font cache refreshed on restore', launched, [['fc-cache', '-f']]);
 }
+{
+    // X11 title bars: their process is ended with a signal GNOME restarts it after, on apply and on restore.
+    const spawned = [];
+    const frames = new backends.X11Frames({ spawn: argv => spawned.push(argv) }, 1000);
+    frames.apply();
+    frames.restoreSettings();
+    const pkill = ['pkill', '--signal', 'HUP', '--uid', '1000', '--full', '^(/[^ ]*/)?mutter-x11-frames( |$)'];
+    same('x11 frames restarted on apply and restore', spawned, [pkill, pkill]);
+    const pattern = new RegExp(pkill[6]);
+    check('x11 frames pattern', ['/usr/lib/mutter-x11-frames', '/usr/libexec/mutter-x11-frames', 'mutter-x11-frames --x']
+        .every(line => pattern.test(line)) && !['vim /usr/lib/mutter-x11-frames', '/usr/lib/mutter-x11-frames-old'].some(line => pattern.test(line)));
+}
 files.removeTree(moreScratch);
 
 // ── Firefox ──────────────────────────────────────────────────────────────

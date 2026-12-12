@@ -19,5 +19,6 @@ export { SessionEnvironment } from './session_environment/index.js';
 export { TileMyGnome } from './tile_my_gnome/index.js';
 export { GnomeWallpaper, Wallpaper } from './wallpaper/index.js';
 export { XdgPortal } from './xdg_portal/index.js';
+export { X11Frames } from './x11_frames/index.js';
 export { LoginScreen, SystemFont, SystemIconTheme } from './login_screen/index.js';
 export type { LoginPermission } from './login_screen/index.js';
