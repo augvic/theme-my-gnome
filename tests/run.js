@@ -434,6 +434,63 @@ const moreTargets = [
 }
 files.removeTree(moreScratch);
 
+// ── Firefox ──────────────────────────────────────────────────────────────
+{
+    const firefoxScratch = GLib.dir_make_tmp('theme-my-gnome-XXXXXX');
+    const firefoxConfiguration = new Configuration({ HOME: firefoxScratch });
+    const xdgRoot = `${firefoxScratch}/.config/mozilla/firefox`;
+    const flatpakRoot = `${firefoxScratch}/.var/app/org.mozilla.firefox/.mozilla/firefox`;
+    files.writeText(`${xdgRoot}/profiles.ini`, '[General]\nVersion=2\n\n[Profile0]\nName=default\nIsRelative=1\nPath=abc.default-release\n\n'
+        + `[Profile1]\nName=elsewhere\nIsRelative=0\nPath=${firefoxScratch}/elsewhere\n\n[Profile2]\nName=gone\nIsRelative=1\nPath=gone\n\n[Install1]\nDefault=abc.default-release\n`);
+    files.makeDirectories(`${xdgRoot}/abc.default-release`);
+    files.makeDirectories(`${firefoxScratch}/elsewhere`);
+    files.writeText(`${flatpakRoot}/profiles.ini`, '[Profile0]\nIsRelative=1\nPath=flat.default\n');
+    files.makeDirectories(`${flatpakRoot}/flat.default`);
+    const firefox = new backends.Firefox(firefoxConfiguration, ini, block, math, builder, files);
+    const toolkitsBase = synchronization.toolkits(appearances.create());
+    const withPalette = palette => Object.assign(Object.create(Object.getPrototypeOf(toolkitsBase)), toolkitsBase, { palette });
+    const profiles = [`${xdgRoot}/abc.default-release`, `${firefoxScratch}/elsewhere`, `${flatpakRoot}/flat.default`];
+    same('firefox: the profiles every profiles.ini lists that exist', firefox.profiles.directories(), profiles);
+    check('firefox: each profile\'s user.js and stylesheets are backed up', firefox.managedFiles().length === 9
+        && firefox.managedFiles().includes(`${flatpakRoot}/flat.default/chrome/userContent.css`));
+    check('firefox: not offered without a profile', !new backends.Firefox(new Configuration({ HOME: `${firefoxScratch}/nobody` }), ini, block, math, builder, files).isAvailable() && firefox.isAvailable());
+
+    const own = `${xdgRoot}/abc.default-release`;
+    files.writeText(`${own}/chrome/userChrome.css`, '@import "mine.css";\n#urlbar { font-weight: bold; }\n');
+    files.writeText(`${own}/user.js`, 'user_pref("browser.startup.page", 3);\n');
+    const ocean = new CustomScheme('Ocean', 'ocean', '#385768', '#232332', '#2a4050', '#f0f4f8');
+    const fireAppearance = appearances.create();
+    fireAppearance.colors.accent = '#E66100';
+    const oceanChoices = withPalette(ocean);
+    firefox.apply(fireAppearance, oceanChoices);
+    const chrome = files.readText(`${own}/chrome/userChrome.css`);
+    const content = files.readText(`${own}/chrome/userContent.css`);
+    const userJs = files.readText(`${own}/user.js`);
+    check('firefox: the stylesheets are turned on, the profile\'s own preferences kept',
+        userJs.startsWith('user_pref("browser.startup.page", 3);') && userJs.includes('// >>> theme-my-gnome >>>\nuser_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'), userJs);
+    check('firefox: the user\'s own rules kept, the scheme in a marked block', chrome.startsWith('@import "mine.css";\n#urlbar { font-weight: bold; }\n\n/* >>> theme-my-gnome >>> */\n:root {'), chrome);
+    check('firefox: the header bar in the scheme, the toolbars over it', chrome.includes('  --toolbox-background-color: #2a4050 !important;')
+        && chrome.includes('  --toolbox-background-color-inactive: #385768 !important;') && chrome.includes('  --toolbar-background-color: transparent !important;')
+        && chrome.includes('  --toolbox-text-color: #f0f4f8 !important;'), chrome);
+    check('firefox: menus and the area behind pages on the surface, the accent everywhere', chrome.includes('  --panel-background-color: #232332 !important;')
+        && chrome.includes('  --tabpanel-background-color: #232332 !important;') && chrome.includes('  --color-accent-primary: #e66100 !important;')
+        && chrome.includes('  --focus-outline-color: #e66100 !important;') && chrome.includes('  --button-text-color-primary: #ffffff !important;'), chrome);
+    check('firefox: only its own pages are dressed', content.startsWith('/* >>> theme-my-gnome >>> */\n@-moz-document url-prefix("about:") {\n  :root {\n')
+        && content.includes('    --background-color-canvas: #385768 !important;') && content.includes('    --newtab-background-color: #385768 !important;'), content);
+    check('firefox: every profile dressed', profiles.every(profile => files.isFile(`${profile}/chrome/userChrome.css`) && files.isFile(`${profile}/user.js`)));
+
+    const glassy = new CustomScheme('Glass', 'glass', '#385768', '#232332', '#2a4050', '#f0f4f8', 80);
+    const glassyChrome = firefox.stylesheets.userChrome(glassy, '#3584e4');
+    check('firefox: a translucent scheme lets the desktop through the header bar, sidebar and menus, not pages',
+        glassyChrome.includes('--toolbox-background-color: rgba(42, 64, 80, 0.80) !important;') && glassyChrome.includes('--sidebar-background-color: rgba(42, 64, 80, 0.80) !important;')
+        && glassyChrome.includes('--panel-background-color: rgba(35, 35, 50, 0.80) !important;') && glassyChrome.includes('--tabpanel-background-color: #232332 !important;'), glassyChrome);
+
+    firefox.apply(fireAppearance, withPalette(null));
+    check('firefox: a scheme without colors gives Firefox its own look back', files.readText(`${own}/chrome/userChrome.css`) === '@import "mine.css";\n#urlbar { font-weight: bold; }\n'
+        && files.readText(`${own}/chrome/userContent.css`) === '', files.readText(`${own}/chrome/userChrome.css`));
+    files.removeTree(firefoxScratch);
+}
+
 const loaded = [];
 const shellStyles = { load: path => loaded.push(path), clear: () => loaded.push(null), current: () => loaded[loaded.length - 1] ?? '' };
 const shellScratch = GLib.dir_make_tmp('theme-my-gnome-XXXXXX');
@@ -1142,13 +1199,13 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     }
     const window = (app, pid) => ({ app, pid, x: 10, y: 20, width: 300, height: 200, workspace: 1, maximized: false, fullscreen: false, minimized: false });
     const uid = new Gio.Credentials().get_unix_user();
-    const setup = ({ listed = [], stuck = new Set(), autostart = [] } = {}) => {
+    const setup = ({ listed = [], stuck = new Set(), autostart = [], firefox = null } = {}) => {
         const clock = new FakeClock();
         const control = new FakeControl(stuck);
         const windows = new FakeWindows(listed);
         const launcher = new FakeLauncher(windows);
         const processes = new AppProcesses(files, control, clock, uid, -1, proc);
-        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart) };
+        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart, firefox) };
     };
 
     processFolder(1, 'libadwaita-1');
@@ -1211,6 +1268,34 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
         await reopen.around(relaunches, async () => {});
         same('and its service is stopped, then started again', [control.calls, launcher.started],
             [[['stop', 'gnome-software.service'], ['reset-failed', 'gnome-software.service'], ['start', 'gnome-software.service']], []]);
+    }
+    files.removeTree(proc);
+
+    // Firefox reads its stylesheets once: it is ended and opened again, told to restore its windows and tabs.
+    processFolder(40, 'libxul', 'app-gnome-firefox-40.scope', 'firefox', '/usr/lib/firefox/firefox');
+    processFolder(41, 'libxul', 'app-gnome-firefox-40.scope', 'firefox -contentproc', '/usr/lib/firefox/firefox');
+    processFolder(42, 'libxul', 'app-gnome-thunderbird-42.scope', 'thunderbird', '/usr/lib/thunderbird/thunderbird');
+    {
+        const running = `${home}/firefox/running`;
+        const closed = `${home}/firefox/closed`;
+        files.writeText(`${running}/prefs.js`, 'user_pref("browser.startup.page", 1);');
+        Gio.File.new_for_path(`${running}/lock`).make_symbolic_link('127.0.0.1:+40', null);
+        files.writeText(`${closed}/prefs.js`, 'user_pref("browser.startup.page", 1);\n');
+        const session = new actions.FirefoxSession({ directories: () => [running, closed] }, files);
+        check('Firefox is known by its program wherever it is installed, also once updated', session.isFirefox('/usr/lib/firefox/firefox')
+            && session.isFirefox('/app/lib/firefox/firefox (deleted)') && session.isFirefox('/snap/firefox/5000/usr/lib/firefox/firefox') && !session.isFirefox('/usr/lib/thunderbird/thunderbird'));
+        const { reopen, control, windows: shown, launcher } = setup({ listed: [window('firefox.desktop', 40), window('firefox.desktop', 40)], firefox: session });
+        const relaunches = reopen.candidates();
+        same('Firefox is reopened with its windows, other Gecko apps are not',
+            relaunches.map(relaunch => [relaunch.name, relaunch.pids, relaunch.windows.length, relaunch.background]), [['Firefox', [40], 2, false]]);
+        same('without a session, Firefox is left open', setup({ listed: [window('firefox.desktop', 40)] }).reopen.candidates(), []);
+        await reopen.around(relaunches, async () => {});
+        same('Firefox is ended with what it left running, then opened once to restore both its windows in place', [control.killed, launcher.opened, shown.placed],
+            [[40, 41], ['firefox.desktop'], [['firefox.desktop', 'firefox.desktop']]]);
+        check('the profile it had open restores its session once, the closed one is left alone',
+            files.readText(`${running}/prefs.js`) === 'user_pref("browser.startup.page", 1);\nuser_pref("browser.sessionstore.resume_session_once", true);\n'
+            && files.readText(`${closed}/prefs.js`) === 'user_pref("browser.startup.page", 1);\n', files.readText(`${running}/prefs.js`));
+        files.removeTree(`${home}/firefox`);
     }
     files.removeTree(proc);
 

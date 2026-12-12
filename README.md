@@ -38,6 +38,7 @@ schemes, backups and settings.
 | 🖼️ | **Wallpaper** | The desktop and lock screen pictures, from installed backgrounds or your own, kept safe with the extension. |
 | 🔐 | **Login screen** | Gives GDM your color scheme, interface font, icons, cursor and accent, with the administrator password, or once and for all. |
 | 📁 | **Folder colors** | Folders take the accent color in any SVG icon theme, through a small derived theme. |
+| 🦊 | **Firefox** | The scheme and the accent in Firefox's tabs, toolbars, address bar, menus and sidebar, and in its own pages (settings, add-ons, new tab), in every profile, Flatpak and Snap included. In a translucent scheme its header bar, sidebar and menus let the desktop show through; web pages keep their own colors. Firefox is reopened with every window and tab it had, if you allow it. |
 | 🖱️ | **Icons and cursors** | One icon theme (its light or dark member follows the scheme) and one cursor for every app, Qt and Flatpak included. |
 | 🔤 | **Fonts** | Interface, document, monospace and title fonts, scaling, smoothing, hinting, and terminal fonts for **kitty**, **foot** and **Ghostty**. |
 | 💬 | **Dialogs** | Whether GNOME or KDE draws file dialogs for apps that ask the desktop for them. |
@@ -55,7 +56,7 @@ You make the simple choices; Theme My GNOME makes the technical ones:
 - **GTK** keeps Adwaita and only changes its colors (through adw-gtk3 for GTK 3 apps when installed), so no third-party theme can break apps.
 - **Qt** gets Theme My GNOME's own Qt library, built for the Qt 5 and 6 installed: a platform theme with the scheme's palette, fonts and icons, a flat style drawn as GNOME's own apps are (see-through in translucent schemes), and a GNOME-like title bar on Wayland. Open Qt apps change with the look; Kvantum, qt5ct and qt6ct are not needed.
 - **KDE color schemes** are rebuilt complete, so nothing renders white on white, with your accent on top.
-- **Apps that only show a new look when they start again** (libadwaita, GTK 4 and Qt apps) are reopened where they were, if you allow it; GNOME Software and apps in the background come back as they ran.
+- **Apps that only show a new look when they start again** (libadwaita, GTK 4 and Qt apps, and Firefox, which restores its session) are reopened where they were, if you allow it; GNOME Software and apps in the background come back as they ran.
 - **The heavy work** (files, caches, the administrator password) runs in a separate worker process, so GNOME Shell never stalls.
 
 ## 🖥️ Supported desktop
@@ -78,6 +79,7 @@ GNOME Shell 51, on Wayland or X11, with GDM as the login screen.
 | Fonts | `~/.config/fontconfig/conf.d/50-theme-my-gnome.conf` |
 | Portals | `~/.config/xdg-desktop-portal/portals.conf` |
 | Terminals | a marked block in kitty, foot and Ghostty configs |
+| Firefox | a marked block in each profile's `chrome/userChrome.css`, `chrome/userContent.css` and `user.js` |
 | GNOME Shell | a stylesheet laid over the Shell's own theme, and its blur |
 | Window borders | Tile My GNOME's settings |
 | Login screen | through `theme-my-gnome-login-screen` and `pkexec`: `/etc/dconf/db/gdm.d/90-theme-my-gnome`, GNOME Shell's theme rebuilt in the scheme's colors, user-only icons, cursors and fonts copied where GDM reads them |

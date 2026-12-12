@@ -4,7 +4,8 @@ import GLib from 'gi://GLib';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { ReopenApps } from './actions/index.js';
+import { FirefoxSession, ReopenApps } from './actions/index.js';
+import { FirefoxProfiles } from './backends/firefox/index.js';
 import { DesktopEntries } from './catalog/index.js';
 import { Configuration } from './configuration/index.js';
 import { AppProcesses, FileSystem, IniEditor, MainLoopClock, PortalWarmup, SessionBus, SystemProcessControl, WorkerClient } from './environment/index.js';
@@ -60,8 +61,10 @@ export default class ThemeMyGnomeExtension extends Extension {
         const windows = new ShellWindows();
         const credentials = new Gio.Credentials();
         const processes = new AppProcesses(files, new SystemProcessControl(), clock, credentials.get_unix_user(), credentials.get_unix_pid());
-        const reopenApps = new ReopenApps(windows, new DesktopEntries(configuration, new IniEditor(files), files), processes, new ShellLauncher(), clock, files,
-            [`${configuration.configHome}/autostart`, `${configuration.systemRoot.replace(/\/$/, '')}/etc/xdg/autostart`]);
+        const ini = new IniEditor(files);
+        const reopenApps = new ReopenApps(windows, new DesktopEntries(configuration, ini, files), processes, new ShellLauncher(), clock, files,
+            [`${configuration.configHome}/autostart`, `${configuration.systemRoot.replace(/\/$/, '')}/etc/xdg/autostart`],
+            new FirefoxSession(new FirefoxProfiles(configuration, ini, files), files));
         const worker = new WorkerClient(`${this.path}/worker.js`, logger);
         const switcher = new ProfileSwitcher(
             settings, preferences, worker, reopenApps, new ReopenPrompt(reopenApps, preferences),

@@ -54,7 +54,13 @@ export class FileSystem {
     /** Replaces the file all at once (a reader never sees half of it), creating its folder first. */
     writeText(path: string, text: string): void {
         this.makeDirectories(GLib.path_get_dirname(path));
-        Gio.File.new_for_path(path).replace_contents(encoder.encode(text), null, false, Gio.FileCreateFlags.NONE, null);
+        const file = Gio.File.new_for_path(path);
+        // GJS hands Gio no buffer at all for empty contents, which replace_contents refuses.
+        if (!text) {
+            file.replace(null, false, Gio.FileCreateFlags.NONE, null).close(null);
+            return;
+        }
+        file.replace_contents(encoder.encode(text), null, false, Gio.FileCreateFlags.NONE, null);
     }
 
     makeDirectories(path: string): void {

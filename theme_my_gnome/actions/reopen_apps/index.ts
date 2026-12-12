@@ -2,11 +2,12 @@ import type { DesktopEntries } from '../../catalog/index.js';
 import type { AppProcesses, Clock, FileSystem } from '../../environment/index.js';
 import type { AppProcess, AppRelaunch, DesktopEntry, OpenWindow } from '../../models/index.js';
 import { EXTENSION_PREFERENCES_APP, isExtensionPreferencesApp } from '../../models/open_window/index.js';
+import type { FirefoxSession } from './firefox_session/index.js';
 
 /**
  * Apps that only show a new look when they start again: libadwaita and GTK 4 apps read the scheme once, and Qt apps
  * keep parts of the old palette and icons. GTK 3 apps restyle live through the generated theme, and Electron apps
- * draw their own colors, so they are left open.
+ * draw their own colors, so they are left open. Firefox reads its stylesheets once too (see FirefoxSession).
  */
 const RESTART_LIBRARIES = ['libadwaita-1', 'libgtk-4.so', 'libQt6Widgets', 'libQt5Widgets'];
 /** Terminals end what runs in them: one comes back only when it runs nothing but its shells, waiting for a command. */
@@ -73,6 +74,7 @@ export class ReopenApps {
         private readonly clock: Clock,
         private readonly fileSystem: FileSystem,
         private readonly autostart: readonly string[],
+        private readonly firefox: FirefoxSession | null = null,
     ) {}
 
     captureLayout(): WindowLayout {
@@ -197,7 +199,9 @@ export class ReopenApps {
             return operation();
         const ended = new Set(restarting.flatMap(relaunch => relaunch.pids));
         const executables = new Set([...ended].map(pid => this.appProcesses.executable(pid)).filter(executable => executable && !this.isInterpreter(executable)));
+        const firefoxProfiles = this.firefox !== null && [...ended].some(pid => this.isFirefox(pid)) ? this.firefox.open() : [];
         await this.close(restarting);
+        this.firefox?.resumeOnce(firefoxProfiles);
         try {
             return await operation();
         } finally {
@@ -300,6 +304,12 @@ export class ReopenApps {
 
     needsRestart(pid: number): boolean {
         const maps = pid > 0 ? this.appProcesses.libraries(pid) : '';
-        return RESTART_LIBRARIES.some(library => maps.includes(library));
+        return RESTART_LIBRARIES.some(library => maps.includes(library)) || this.isFirefox(pid);
+    }
+
+    isFirefox(pid: number): boolean {
+        return pid > 0 && this.firefox !== null && this.firefox.isFirefox(this.appProcesses.executable(pid));
     }
 }
+
+export { FirefoxSession } from './firefox_session/index.js';

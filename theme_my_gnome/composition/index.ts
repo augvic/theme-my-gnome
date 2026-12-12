@@ -112,6 +112,7 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         new backends.XdgPortal(configuration, portalBackends, files, bus),
         new backends.Wallpaper(gsettings),
         new backends.AppFonts(configuration, block, fonts),
+        new backends.Firefox(configuration, ini, block, math, schemeBuilder, files),
         new backends.TileMyGnome(tileSettings, gradient),
         loginScreen,
     ];

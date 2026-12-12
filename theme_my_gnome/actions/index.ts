@@ -16,7 +16,7 @@ export { MigrateFromChameleon } from './migrate_from_chameleon/index.js';
 export type { MigratedPreferences } from './migrate_from_chameleon/index.js';
 export { MigrateKvantumSchemes } from './migrate_kvantum_schemes/index.js';
 export type { KvantumMigrationPreferences } from './migrate_kvantum_schemes/index.js';
-export { ReopenApps } from './reopen_apps/index.js';
+export { FirefoxSession, ReopenApps } from './reopen_apps/index.js';
 export type { AppLauncher, OpenWindows, WindowLayout } from './reopen_apps/index.js';
 export { RestoreBackup } from './restore_backup/index.js';
 export { SaveCustomScheme } from './save_custom_scheme/index.js';

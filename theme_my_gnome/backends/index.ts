@@ -10,6 +10,7 @@ export { KdeApplications } from './kde_applications/index.js';
 export { BASE_KEY, ColorSchemeComposer, GENERATED_PREFIX, KdeSchemeWriter, LEGACY_BASE_KEY } from './kde_scheme_writer/index.js';
 export { OPAQUE_APPS, QtTheme } from './qt_theme/index.js';
 export { AppFonts, Foot, Ghostty, Kitty } from './app_fonts/index.js';
+export { Firefox, FirefoxProfiles, FirefoxStylesheets } from './firefox/index.js';
 export { CursorFallback } from './cursor_fallback/index.js';
 export { Fontconfig } from './fontconfig/index.js';
 export { GnomeShellTheme } from './gnome_shell_theme/index.js';
