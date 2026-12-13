@@ -23,10 +23,12 @@ export class ReopenPrompt {
     /** The apps to end and reopen, or null when the user cancelled the change. */
     async choose(includePreferences = false, windows?: readonly OpenWindow[]): Promise<AppRelaunch[] | null> {
         const choice = this.preferences.reopenApps();
-        if (choice === 'never')
-            return [];
         const relaunches = this.reopenApps.candidates(includePreferences, windows);
-        const shown = relaunches.filter(relaunch => !relaunch.background);
+        const required = relaunches.filter(relaunch => relaunch.app === 'chatgpt.desktop');
+        const optional = relaunches.filter(relaunch => relaunch.app !== 'chatgpt.desktop');
+        if (choice === 'never')
+            return required;
+        const shown = optional.filter(relaunch => !relaunch.background);
         if (shown.length === 0 || choice === 'always')
             return relaunches;
         const answer = await this.ask(shown);
@@ -34,7 +36,7 @@ export class ReopenPrompt {
             return null;
         if (answer.remember)
             this.preferences.setReopenApps(answer.choice === 'reopen' ? 'always' : 'never');
-        return answer.choice === 'reopen' ? relaunches : relaunches.filter(relaunch => relaunch.background);
+        return answer.choice === 'reopen' ? relaunches : [...required, ...optional.filter(relaunch => relaunch.background)];
     }
 
     destroy(): void {

@@ -82,6 +82,11 @@ export class AppProcesses {
         return executables.size === 0 ? [] : this.pids().filter(pid => executables.has(this.executable(pid)));
     }
 
+    /** User-owned processes whose executable matches, including apps outside a named systemd app scope. */
+    runningExecutablesMatching(matches: (executable: string) => boolean): number[] {
+        return this.pids().filter(pid => matches(this.executable(pid)));
+    }
+
     /** Every process started under this one, its children's children included, by the name the kernel gives it. */
     descendants(pid: number): { pid: number; name: string; parent: number }[] {
         const all = this.pids().map(candidate => {

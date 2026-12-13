@@ -6,9 +6,10 @@ import System from 'system';
 
 import { compose, extensionSettings } from './composition/index.js';
 import type { Composition } from './composition/index.js';
+import { applyChatGptAppearance } from './environment/chatgpt_appearance/index.js';
 import type { ProfileSummary, WorkerReplies, WorkerRequest } from './environment/index.js';
 import { Logger } from './logger/index.js';
-import { LANGUAGE_KEY, useLanguage } from './translation/index.js';
+import { _, LANGUAGE_KEY, useLanguage } from './translation/index.js';
 import type { Appearance, BackendResult } from './models/index.js';
 
 const outcome = (result: BackendResult) => ({ target: result.target, label: result.label, succeeded: result.succeeded, message: result.message });
@@ -54,7 +55,7 @@ function wallpaperPreviews(cacheHome: string, wallpapers: readonly string[]): Re
     return previews;
 }
 
-function answer(root: Composition, request: WorkerRequest): WorkerReplies[WorkerRequest['command']] {
+async function answer(root: Composition, request: WorkerRequest): Promise<WorkerReplies[WorkerRequest['command']]> {
     switch (request.command) {
     case 'describe':
         return {
@@ -79,8 +80,17 @@ function answer(root: Composition, request: WorkerRequest): WorkerReplies[Worker
     case 'apply': {
         const appearance = root.codec.loads(request.profile);
         const report = root.actions.applyAppearance.execute(appearance, new Set(request.skipping));
+        const results = report.results.map(outcome);
+        try {
+            const scheme = root.catalogs.colorSchemes.find(appearance.themes.colorScheme);
+            if (await applyChatGptAppearance(scheme, appearance.colors.accent, root.math))
+                results.push({ target: 'chatgpt', label: 'ChatGPT Desktop', succeeded: true, message: '' });
+        } catch (error) {
+            printerr(`Could not apply the ChatGPT theme: ${error instanceof Error ? error.message : String(error)}`);
+            results.push({ target: 'chatgpt', label: 'ChatGPT Desktop', succeeded: false, message: _('Could not save the ChatGPT theme') });
+        }
         return {
-            results: report.results.map(outcome), backupIdentifier: report.backupIdentifier, shellStylesheet: root.shellStyles.requested,
+            results, backupIdentifier: report.backupIdentifier, shellStylesheet: root.shellStyles.requested,
             shellBlur: root.blurStyle.look(root.synchronization.toolkits(appearance).palette),
         };
     }
@@ -111,7 +121,7 @@ try {
     useLanguage(`${directory}/locale`, settings.get_string(LANGUAGE_KEY));
     const request = JSON.parse(System.programArgs[0] ?? '') as WorkerRequest;
     const root = compose(directory, settings, new Logger('theme-my-gnome-worker'));
-    print(JSON.stringify({ ok: true, value: answer(root, request) }));
+    print(JSON.stringify({ ok: true, value: await answer(root, request) }));
 } catch (error) {
     printerr(error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error));
     print(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));

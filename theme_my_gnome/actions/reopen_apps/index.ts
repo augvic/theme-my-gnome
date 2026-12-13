@@ -10,6 +10,7 @@ import type { FirefoxSession } from './firefox_session/index.js';
  * draw their own colors, so they are left open. Firefox reads its stylesheets once too (see FirefoxSession).
  */
 const RESTART_LIBRARIES = ['libadwaita-1', 'libgtk-4.so', 'libQt6Widgets', 'libQt5Widgets'];
+const CHATGPT_DESKTOP = 'chatgpt.desktop';
 /** Terminals end what runs in them: one comes back only when it runs nothing but its shells, waiting for a command. */
 const TERMINAL_CATEGORY = 'TerminalEmulator';
 const SHELLS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'mksh', 'tcsh', 'csh', 'nu', 'elvish', 'ion', 'oksh', 'yash']);
@@ -104,14 +105,43 @@ export class ReopenApps {
                 shown.add(entry.identifier);
             if (appWindows.some(window => kept.has(window.pid)))
                 continue;
-            if (entry === null || !this.canRestart(entry) || !appWindows.some(window => this.needsRestart(window.pid)))
+            if (entry === null || !this.canRestart(entry))
                 continue;
             const pids = [...new Set(appWindows.map(window => window.pid).filter(pid => pid > 0))].sort((a, b) => a - b);
+            if (entry.identifier === CHATGPT_DESKTOP) {
+                const allPids = [...new Set([...pids, ...this.chatGptPids()])].sort((a, b) => a - b);
+                if (allPids.length > 0)
+                    relaunches.push({ app, name: entry.name, desktopFile: entry.path, command: entry.command, windows: appWindows, pids: allPids, background: false });
+                continue;
+            }
+            if (!appWindows.some(window => this.needsRestart(window.pid)))
+                continue;
             if (this.isTerminal(entry) && (pids.length === 0 || !pids.every(pid => this.isIdleTerminal(pid))))
                 continue;
             relaunches.push({ app, name: entry.name, desktopFile: entry.path, command: entry.command, windows: appWindows, pids, background: false });
         }
-        return [...relaunches, ...this.background(shown, new Set(windows.map(window => window.pid)), includePreferences)];
+        const chatgpt = this.chatGptCandidates(windows);
+        return [...relaunches.filter(relaunch => this.desktopEntries.find(relaunch.app)?.identifier !== CHATGPT_DESKTOP), ...chatgpt, ...this.background(shown, new Set(windows.map(window => window.pid)), includePreferences)];
+    }
+
+    /** ChatGPT must reload its theme on every apply, including when it has no Shell-visible window. */
+    chatGptCandidates(windows: readonly OpenWindow[] = this.openWindows.windows()): AppRelaunch[] {
+        const entry = this.desktopEntries.find(CHATGPT_DESKTOP);
+        const pids = this.chatGptPids();
+        if (entry === null || pids.length === 0 || !this.canRestart(entry))
+            return [];
+        const appWindows = windows.filter(window => this.isChatGptWindow(window));
+        return [{
+            app: CHATGPT_DESKTOP, name: entry.name, desktopFile: entry.path, command: appWindows.length > 0 ? entry.command : [],
+            windows: appWindows, pids: [...new Set([...pids, ...appWindows.map(window => window.pid).filter(pid => pid > 0)])].sort((a, b) => a - b),
+            // With no window to restore, stop the resident process and leave it stopped. Its next normal launch reads
+            // the new theme, and this avoids flashing a window open just to close it again.
+            background: appWindows.length === 0,
+        }];
+    }
+
+    private chatGptPids(): number[] {
+        return this.appProcesses.runningExecutablesMatching(executable => /\/chatgpt\/ChatGPT$/.test(executable));
     }
 
     /**
@@ -128,12 +158,15 @@ export class ReopenApps {
         for (const [app, processes] of grouped) {
             if ((isExtensionPreferencesApp(app) && !includePreferences) || processes.some(process => windowPids.has(process.pid)))
                 continue;
-            const restarting = processes.filter(process => this.needsRestart(process.pid));
+            if (processes.some(process => this.isChatGpt(process.pid)))
+                continue;
+            const restarting = processes.filter(process => this.isChatGpt(process.pid) || this.needsRestart(process.pid));
             if (restarting.length === 0)
                 continue;
             const main = restarting[0]!;
             // D-Bus names the app it started; a program it started under another name is a desktop service (goa-daemon).
-            const entry = this.backgroundEntry(app) ?? (main.dbusActivated ? null : this.programEntry(main));
+            const entry = this.isChatGpt(main.pid) ? this.desktopEntries.find(CHATGPT_DESKTOP)
+                : this.backgroundEntry(app) ?? (main.dbusActivated ? null : this.programEntry(main));
             // A terminal without a window may still run commands in the background: it is left alone.
             if (entry === null || shown.has(entry.identifier) || !this.canRestart(entry) || this.isTerminal(entry))
                 continue;
@@ -343,6 +376,15 @@ export class ReopenApps {
 
     isFirefox(pid: number): boolean {
         return pid > 0 && this.firefox !== null && this.firefox.isFirefox(this.appProcesses.executable(pid));
+    }
+
+    /** The packaged Electron executable, including instances started outside a named desktop scope. */
+    private isChatGpt(pid: number): boolean {
+        return pid > 0 && /\/chatgpt\/ChatGPT$/.test(this.appProcesses.executable(pid));
+    }
+
+    private isChatGptWindow(window: OpenWindow): boolean {
+        return this.desktopEntries.find(window.app)?.identifier === CHATGPT_DESKTOP || this.isChatGpt(window.pid);
     }
 }
 
