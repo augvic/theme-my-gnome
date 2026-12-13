@@ -17,6 +17,7 @@ export { XcursorReader } from './xcursor_reader/index.js';
 export type { CursorImage } from './xcursor_reader/index.js';
 export { AppProcesses } from './app_processes/index.js';
 export type { Clock, ProcessControl } from './app_processes/index.js';
+export { JsoncEditor } from './jsonc_editor/index.js';
 export { WorkerClient } from './worker_client/index.js';
 export type { ProfileSummary, TargetOutcome, WorkerReplies, WorkerRequest } from './worker_client/index.js';
 export { MainLoopClock } from './main_loop_clock/index.js';

@@ -16,6 +16,7 @@ const catalogs = await import(`file://${root}/catalog/index.js`);
 const { Synchronization } = await import(`file://${root}/synchronization/index.js`);
 const backends = await import(`file://${root}/backends/index.js`);
 const { ManagedBlock } = await import(`file://${root}/environment/index.js`);
+const { JsoncEditor } = await import(`file://${root}/environment/index.js`);
 const { FontFormatter } = await import(`file://${root}/formatting/index.js`);
 const { ToolkitChoices, DisplayManager } = await import(`file://${root}/models/index.js`);
 const { LoginScreenHelper, DisplayManagerDetector } = await import(`file://${root}/environment/index.js`);
@@ -472,6 +473,80 @@ const moreTargets = [
     files.removeTree(flatpakScratch);
 }
 files.removeTree(moreScratch);
+
+// ── VS Code ──────────────────────────────────────────────────────────────
+{
+    const jsonc = new JsoncEditor();
+    const original = '{\n  // Preferences stay in place.\n  "url": "https://example.org/a/*x*/",\n  "workbench.colorCustomizations": {\n    "editorCursor.foreground": "#69b0cc",\n    "editor.background": "#123456", // explicit user choice\n    "[My Theme]": { "sideBar.background": "#111111", },\n  },\n  "editor.tokenColorCustomizations": { "comments": "#998877", "textMateRules": [] },\n  "editor.semanticTokenColorCustomizations": { "enabled": false, "rules": { "variable": { "foreground": "#112233", "bold": true } } },\n  "other": [1, {"x": "a\\\"}b"},],\n}\n';
+    const first = jsonc.updateObject(original, 'workbench.colorCustomizations', { 'editor.background': '#ffffff', 'sideBar.background': '#222222' });
+    const parsed = jsonc.parse(first);
+    check('vscode: JSONC preserves comments, nested settings and explicit colors', first.includes('// Preferences stay in place.')
+        && first.includes('// explicit user choice') && parsed.url === 'https://example.org/a/*x*/'
+        && parsed['workbench.colorCustomizations']['editor.background'] === '#123456'
+        && parsed['workbench.colorCustomizations']['sideBar.background'] === '#222222'
+        && parsed['workbench.colorCustomizations']['editorCursor.foreground'] === '#69b0cc', first);
+    check('vscode: managed colors update without accumulating whitespace or changing user settings',
+        jsonc.updateObject(first, 'workbench.colorCustomizations', { 'editor.background': '#ffffff', 'sideBar.background': '#222222' }) === first
+        && jsonc.updateObject(first, 'workbench.colorCustomizations', null) === original);
+    const missing = jsonc.updateObject('{\n  // Existing comments\n  "x": [1,2,],\n}\n', 'workbench.colorCustomizations', { 'editor.background': '#112233' });
+    check('vscode: inserts a missing color object into JSONC with trailing commas', jsonc.parse(missing)?.['workbench.colorCustomizations']?.['editor.background'] === '#112233');
+    const withBom = jsonc.updateObject('\ufeff{\r\n  "a": 1\r\n}\r\n', 'workbench.colorCustomizations', { 'editor.background': '#112233' });
+    check('vscode: keeps a UTF-8 BOM and Windows line endings', withBom.startsWith('\ufeff') && !withBom.replaceAll('\r\n', '').includes('\n')
+        && jsonc.parse(withBom)['workbench.colorCustomizations']['editor.background'] === '#112233');
+    check('vscode: refuses malformed JSONC and non-object color settings', jsonc.updateObject('{"oops":', 'workbench.colorCustomizations', {}) === null
+        && jsonc.updateObject('{"workbench.colorCustomizations":42}', 'workbench.colorCustomizations', { 'x': '#ffffff' }) === null
+        && jsonc.updateObject('{} /* unterminated', 'workbench.colorCustomizations', { 'x': '#ffffff' }) === null);
+    const home = GLib.dir_make_tmp('theme-my-gnome-vscode-XXXXXX');
+    const config = new Configuration({ HOME: home });
+    const native = `${home}/.config/Code/User`;
+    const flatpak = `${home}/.var/app/com.visualstudio.code/config/Code/User`;
+    files.writeText(`${native}/settings.json`, original);
+    files.writeText(`${native}/profiles/example/settings.json`, '{\n  "workbench.colorTheme": "Theme"\n}\n');
+    files.writeText(`${flatpak}/settings.json`, '{\n  "editor.fontSize": 15\n}\n');
+    const vscode = new backends.VsCode(config, files, jsonc, math, builder);
+    const appearance = appearances.create();
+    appearance.colors.accent = '#e66100';
+    const palette = new CustomScheme('Ocean', 'ocean', '#385768', '#232332', '#2a4050', '#f0f4f8');
+    const choices = new ToolkitChoices({ ...synchronization.toolkits(appearance), palette });
+    vscode.apply(appearance, choices);
+    const changed = files.readText(`${native}/settings.json`);
+    const colors = jsonc.parse(changed)['workbench.colorCustomizations'];
+    check('vscode: applies header, surface, text and accent without changing an existing override',
+        colors['titleBar.activeBackground'] === '#2a4050' && colors['editor.background'] === '#123456'
+        && colors['editor.foreground'] === '#f0f4f8' && colors['focusBorder'] === '#e66100'
+        && colors['editorCursor.foreground'] === '#69b0cc');
+    const configured = jsonc.parse(changed);
+    const tokens = configured['editor.tokenColorCustomizations'];
+    const semantic = configured['editor.semanticTokenColorCustomizations'];
+    check('vscode: applies TextMate and semantic colors while preserving user rules and semantic setting',
+        tokens.comments === '#998877' && tokens.keywords === vscode.syntaxColors(palette, '#e66100').keywords
+        && Array.isArray(tokens.textMateRules) && semantic.enabled === false
+        && semantic.rules.variable.foreground === '#112233' && semantic.rules.variable.bold === true
+        && semantic.rules.function === tokens.functions && semantic.rules.class === tokens.types);
+    vscode.apply(appearance, choices);
+    check('vscode: repeated syntax and semantic updates are idempotent', files.readText(`${native}/settings.json`) === changed);
+    for (const background of ['#190e20', '#ffffff', '#777777']) {
+        const scheme = new CustomScheme('Example', 'example', background, background, background, '#ffffff');
+        const generated = vscode.syntaxColors(scheme, '#9141ac');
+        const baseLuminance = math.luminance(background);
+        const contrast = color => (Math.max(baseLuminance, math.luminance(color)) + 0.05) / (Math.min(baseLuminance, math.luminance(color)) + 0.05);
+        check(`vscode: syntax remains readable on ${background}`, Object.entries(generated).every(([key, color]) => contrast(color) >= (key === 'comments' ? 3 : 4.5)));
+    }
+    check('vscode: covers existing profiles and Flatpak installations and backs up their settings', vscode.managedFiles().length === 3
+        && jsonc.parse(files.readText(`${flatpak}/settings.json`))['workbench.colorCustomizations']['editor.background'] === '#232332'
+        && jsonc.parse(files.readText(`${native}/profiles/example/settings.json`))['workbench.colorCustomizations']['editor.background'] === '#232332');
+    appearance.colors.accent = '#3584e4';
+    vscode.apply(appearance, choices);
+    const updated = jsonc.parse(files.readText(`${native}/settings.json`));
+    check('vscode: syntax and semantic colors follow a new accent without replacing user settings',
+        updated['editor.tokenColorCustomizations'].keywords !== tokens.keywords
+        && updated['editor.tokenColorCustomizations'].comments === '#998877'
+        && updated['editor.semanticTokenColorCustomizations'].rules.function === updated['editor.tokenColorCustomizations'].functions
+        && updated['editor.semanticTokenColorCustomizations'].rules.variable.foreground === '#112233');
+    vscode.apply(appearance, new ToolkitChoices({ ...choices, palette: null }));
+    check('vscode: removing the scheme restores preexisting customizations', files.readText(`${native}/settings.json`) === original);
+    files.removeTree(home);
+}
 
 // ── OBS Studio ───────────────────────────────────────────────────────────
 {

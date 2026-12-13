@@ -13,6 +13,7 @@ export { AppFonts, Foot, Ghostty, Kitty } from './app_fonts/index.js';
 export { Firefox, FirefoxProfiles, FirefoxStylesheets } from './firefox/index.js';
 export { Chromium } from './chromium/index.js';
 export { Obs } from './obs/index.js';
+export { VsCode } from './vscode/index.js';
 export { FLATPAK_ENVIRONMENT, FLATPAK_FILESYSTEMS, FLATPAK_UNSET, Flatpak } from './flatpak/index.js';
 export { CursorFallback } from './cursor_fallback/index.js';
 export { Fontconfig } from './fontconfig/index.js';
