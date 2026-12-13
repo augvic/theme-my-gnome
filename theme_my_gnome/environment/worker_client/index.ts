@@ -28,7 +28,6 @@ export type WorkerRequest =
     | { readonly command: 'wallpaper-previews'; readonly wallpapers: readonly string[] }
     | { readonly command: 'migrate' }
     | { readonly command: 'summarize'; readonly profile: string }
-    | { readonly command: 'create-backup' }
     | { readonly command: 'restore-login-screen'; readonly identifier: string }
     | { readonly command: 'restore-backup'; readonly identifier: string; readonly skipLoginScreen: boolean }
     | { readonly command: 'prepare-apply'; readonly profile: string }
@@ -43,7 +42,6 @@ export interface WorkerReplies {
     migrate: { done: string[]; kvantum: string[] };
     summarize: { profile: ProfileSummary };
     apply: { results: TargetOutcome[]; backupIdentifier: string; shellStylesheet: string | null; shellBlur: BlurLook | null };
-    'create-backup': { identifier: string };
     'prepare-apply': { identifier: string; skipLoginScreen: boolean; results: TargetOutcome[] };
     'restore-login-screen': { result: TargetOutcome | null };
     'restore-backup': { results: TargetOutcome[]; shellStylesheet: string | null };

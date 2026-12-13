@@ -71,6 +71,7 @@ async function answer(root: Composition, request: WorkerRequest): Promise<Worker
     case 'wallpaper-previews':
         return { previews: wallpaperPreviews(root.configuration.cacheHome, request.wallpapers) };
     case 'migrate':
+        root.actions.backupHistory.prune();
         // Chameleon's first: its profiles may name Kvantum schemes too.
         return { done: root.actions.migrateFromChameleon.execute(), kvantum: root.actions.migrateKvantumSchemes.execute() };
     case 'summarize': {
@@ -85,11 +86,6 @@ async function answer(root: Composition, request: WorkerRequest): Promise<Worker
             }
         });
         return { profile: summary(root, matching?.path ?? '', appearance.name, appearance) };
-    }
-    case 'create-backup': {
-        const chatgpt = await captureChatGptAppearance();
-        const backup = root.actions.createBackup.execute(_('Saved by hand'), false, false, chatgpt ? { chatgpt } : {});
-        return { identifier: backup.identifier };
     }
     case 'restore-login-screen': {
         const values = root.actions.restoreBackup.read(request.identifier).settings?.['login_screen'] ?? {};

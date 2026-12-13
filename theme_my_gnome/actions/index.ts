@@ -1,15 +1,14 @@
 export { AllowUnattendedLoginScreen } from './allow_unattended_login_screen/index.js';
 export type { UnattendedPermission } from './allow_unattended_login_screen/index.js';
 export { ApplyAppearance, FOLDER_THEME_PREFIX, FolderThemeBuilder } from './apply_appearance/index.js';
+export { BackupHistory } from './backup_history/index.js';
 export { CaptureAppearance } from './capture_appearance/index.js';
-export { CreateBackup, ORIGINAL_IDENTIFIER } from './create_backup/index.js';
-export { DeleteBackup } from './delete_backup/index.js';
+export { CreateBackup } from './create_backup/index.js';
 export { DeleteCustomScheme } from './delete_custom_scheme/index.js';
 export { DeleteProfile } from './delete_profile/index.js';
 export { ExportProfile } from './export_profile/index.js';
 export { ImportProfile } from './import_profile/index.js';
 export { InstallAddOns } from './install_add_ons/index.js';
-export { ListBackups } from './list_backups/index.js';
 export { ListProfiles } from './list_profiles/index.js';
 export { LoadProfile } from './load_profile/index.js';
 export { MigrateFromChameleon } from './migrate_from_chameleon/index.js';

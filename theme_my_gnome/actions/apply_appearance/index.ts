@@ -5,12 +5,10 @@ import { ApplyReport, BackendResult, ToolkitChoices } from '../../models/index.j
 import type { Appearance, Appearances } from '../../models/index.js';
 import type { Synchronization } from '../../synchronization/index.js';
 import type { CreateBackup } from '../create_backup/index.js';
-import type { ListBackups } from '../list_backups/index.js';
 import type { FolderThemeBuilder } from './folder_theme_builder/index.js';
 
 /**
- * Applies a look with every available target: the original configuration is kept first (once), a backup is taken
- * before each apply, folders take the accent color, and each target's outcome is reported on its own.
+ * Backs up the current look before applying an appearance and reports each target's outcome.
  */
 export class ApplyAppearance {
     constructor(
@@ -18,15 +16,12 @@ export class ApplyAppearance {
         private readonly synchronization: Synchronization,
         private readonly folderThemeBuilder: FolderThemeBuilder,
         private readonly createBackup: CreateBackup,
-        private readonly listBackups: ListBackups,
         private readonly appearances: Appearances,
         private readonly logger: Logger,
     ) {}
 
     backup(appearance: Appearance, extraSettings: Record<string, Record<string, string>> = {}): string {
-        if (!this.listBackups.hasRecordedOriginal())
-            this.createBackup.execute('Original configuration', true, false, extraSettings);
-        return this.createBackup.execute(`Before applying “${appearance.name}”`, false, true, extraSettings).identifier;
+        return this.createBackup.execute(`Before applying “${appearance.name}”`, extraSettings).identifier;
     }
 
     /** Every available target but those whose keys are in skipping. */

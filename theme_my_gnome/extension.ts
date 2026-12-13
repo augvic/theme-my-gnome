@@ -14,7 +14,7 @@ import type { OpenWindow } from './models/index.js';
 import { EXTENSION_PREFERENCES_APP } from './models/open_window/index.js';
 import { Preferences } from './preferences/index.js';
 import { ShellBlurStyle } from './palette/index.js';
-import { NativeDock, OverviewBackdrop, ShellBlur, ShellLauncher, ShellWindows, StartupOverview, StShellStyles, TopBar } from './shell_environment/index.js';
+import { AppGridOrder, NativeDock, OverviewBackdrop, ShellBlur, ShellLauncher, ShellWindows, StartupOverview, StShellStyles, TopBar } from './shell_environment/index.js';
 import { LANGUAGE_KEY, useLanguage } from './translation/index.js';
 import { DBusService, PanelIndicator, ProfileSwitcher, ReopenPrompt, ScreenFade } from './ui/index.js';
 
@@ -27,6 +27,7 @@ interface Runtime {
     readonly service: DBusService;
     readonly blur: ShellBlur;
     readonly dock: NativeDock;
+    readonly appGridOrder: AppGridOrder;
     readonly topBar: TopBar;
     readonly startupOverview: StartupOverview;
     readonly backdrop: OverviewBackdrop;
@@ -76,11 +77,13 @@ export default class ThemeMyGnomeExtension extends Extension {
         const backdrop = new OverviewBackdrop();
         const blur = new ShellBlur(settings, preferences, new ShellBlurStyle(), backdrop, logger);
         const dock = new NativeDock(settings);
+        const appGridOrder = new AppGridOrder(settings, Main.overview, Main.queueDeferredWork);
         const topBar = new TopBar(settings);
         windows.enable();
         switcher.enable();
         service.enable();
         backdrop.enable();
+        appGridOrder.enable();
         topBar.enable();
         blur.enable();
         indicator.enable();
@@ -96,7 +99,7 @@ export default class ThemeMyGnomeExtension extends Extension {
             indicator.enable();
         });
         this.trackPreferences(windows);
-        this.runtime = { logger, clock, windows, switcher, service, blur, dock, topBar, backdrop, indicator, shellBaseStyles, settings, languageId, startupOverview };
+        this.runtime = { logger, clock, windows, switcher, service, blur, dock, appGridOrder, topBar, backdrop, indicator, shellBaseStyles, settings, languageId, startupOverview };
         logger.info('enabled');
     }
 
@@ -151,6 +154,7 @@ export default class ThemeMyGnomeExtension extends Extension {
         runtime.startupOverview.disable();
         runtime.indicator.disable();
         runtime.dock.disable();
+        runtime.appGridOrder.disable();
         runtime.shellBaseStyles.clear();
         runtime.blur.disable();
         runtime.topBar.disable();

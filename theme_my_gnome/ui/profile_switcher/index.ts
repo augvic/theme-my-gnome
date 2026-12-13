@@ -41,6 +41,7 @@ export class ProfileSwitcher {
     private bound = false;
     private settingsChanged = 0;
     private monitor: Gio.FileMonitor | null = null;
+    private initialization: Promise<void> = Promise.resolve();
 
     constructor(
         private readonly settings: Gio.Settings,
@@ -72,28 +73,25 @@ export class ProfileSwitcher {
         this.monitor.connect('changed', () => {
             this.profiles = null;
         });
-        void this.migrate();
+        this.initialization = this.migrate();
+        void this.summaries();
     }
 
-    /** Takes over Chameleon's profiles and settings, and Kvantum's color schemes, the first time; then reads the profiles. */
+    /** Retires old backups and takes over Chameleon and Kvantum settings on the first start. */
     private async migrate(): Promise<void> {
-        if (!this.preferences.migratedFromChameleon() || !this.preferences.migratedKvantumSchemes()) {
-            try {
-                const { done, kvantum } = await this.worker.run({ command: 'migrate' });
-                if (done.length > 0) {
-                    this.logger.info(`Taken over from Chameleon: ${done.join(', ')}`);
-                    Main.notify('Theme My GNOME', format(_('Taken over from Chameleon: %s.'), done.join(', ')));
-                }
-                if (kvantum.length > 0) {
-                    this.logger.info(`Taken over from Kvantum: ${kvantum.join(', ')}`);
-                    Main.notify('Theme My GNOME', format(_('Kvantum is no longer needed. Its colors are now Theme My GNOME schemes: %s.'), kvantum.join(', ')));
-                }
-            } catch (error) {
-                this.logger.error("Could not take over Chameleon's profiles and settings or Kvantum's schemes", error);
+        try {
+            const { done, kvantum } = await this.worker.run({ command: 'migrate' });
+            if (done.length > 0) {
+                this.logger.info(`Taken over from Chameleon: ${done.join(', ')}`);
+                Main.notify('Theme My GNOME', format(_('Taken over from Chameleon: %s.'), done.join(', ')));
             }
-            this.profiles = null;
+            if (kvantum.length > 0) {
+                this.logger.info(`Taken over from Kvantum: ${kvantum.join(', ')}`);
+                Main.notify('Theme My GNOME', format(_('Kvantum is no longer needed. Its colors are now Theme My GNOME schemes: %s.'), kvantum.join(', ')));
+            }
+        } catch (error) {
+            this.logger.error('Could not complete startup maintenance', error);
         }
-        void this.summaries();
     }
 
     disable(): void {
@@ -128,22 +126,12 @@ export class ProfileSwitcher {
         return this.apply(profile, text);
     }
 
-    async createBackup(): Promise<WorkerReplies['create-backup']> {
-        if (this.busy)
-            throw new Error('Another look is being applied.');
-        this.busy = true;
-        try {
-            return await this.worker.run({ command: 'create-backup' });
-        } finally {
-            this.busy = false;
-        }
-    }
-
     async restoreBackup(identifier: string): Promise<WorkerReplies['restore-backup']> {
         if (this.busy)
             throw new Error('Another look is being applied.');
         this.busy = true;
         try {
+            await this.initialization;
             const layout = this.reopenApps.captureLayout();
             const relaunches = this.reopenApps.candidates(true, layout.windows);
             const { result: login } = await this.worker.run({ command: 'restore-login-screen', identifier });
@@ -184,7 +172,7 @@ export class ProfileSwitcher {
     private summaries(): Promise<ProfileSummary[]> {
         if (this.profiles !== null)
             return Promise.resolve(this.profiles);
-        this.loading ??= this.worker.run({ command: 'describe' }).then(reply => {
+        this.loading ??= this.initialization.then(() => this.worker.run({ command: 'describe' })).then(reply => {
             this.profiles = reply.profiles;
             const wallpapers = reply.profiles.map(profile => profile.wallpaper).filter(Boolean);
             this.wallpaperPreviews = wallpapers.length === 0 ? Promise.resolve({}) : this.worker.run({ command: 'wallpaper-previews', wallpapers })

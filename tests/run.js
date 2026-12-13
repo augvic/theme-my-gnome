@@ -1345,49 +1345,69 @@ const { Logger } = await import(`file://${root}/logger/index.js`);
     });
     const backendsUsed = [fake('first'), fake('broken'), fake('away', false)];
     files.writeText(managed, 'before\n');
-    const create = new actions.CreateBackup(backupConfiguration, backendsUsed, files);
-    const list = new actions.ListBackups(backupConfiguration, files);
+    const history = new actions.BackupHistory(backupConfiguration, files);
+    const create = new actions.CreateBackup(backupConfiguration, backendsUsed, files, history);
+    history.prune();
+    same('a new installation has no backups', history.list(), []);
     const logger = new Logger('test');
     logger.error = () => {};
-    const apply = new actions.ApplyAppearance(backendsUsed, synchronization, { build: (variant, color) => `${variant}+${color}` }, create, list, appearances, logger);
+    const apply = new actions.ApplyAppearance(backendsUsed, synchronization, { build: (variant, color) => `${variant}+${color}` }, create, appearances, logger);
     const look = appearances.create();
     look.name = 'Glass';
     look.icons.theme = 'Papirus';
     const report = apply.execute(look);
-    const backups = list.execute();
-    check('the original is kept first, then one before applying', backups.length === 2 && backups[0].isOriginal && backups[1].label === 'Before applying “Glass”' && report.backupIdentifier === backups[1].identifier, JSON.stringify(backups));
+    const backups = history.list();
+    check('the first apply makes exactly one automatic backup', backups.length === 1
+        && backups[0].label === 'Before applying “Glass”' && report.backupIdentifier === backups[0].identifier
+        && !files.exists(`${backupConfiguration.backupsDirectory}/original`), JSON.stringify(backups));
     same('each target reported', report.results.map(result => [result.target, result.succeeded]), [['folder_colors', true], ['first', true], ['broken', false]]);
     check('targets get the recolored folders', (files.readText(managed) ?? '').startsWith('applied Papirus'), files.readText(managed));
     const manifest = JSON.parse(files.readText(`${backups[0].path}/manifest.json`));
-    same('the manifest reads like Chameleon\'s', [Object.keys(manifest), manifest.files, Object.keys(manifest.settings)],
-        [['identifier', 'created_at', 'label', 'is_original', 'automatic', 'files', 'settings'], [{ path: managed, existed: true, stored: '0000' }, { path: missing, existed: false, stored: '0001' }], ['first', 'broken']]);
-    new actions.RestoreBackup(backupConfiguration, backendsUsed, files, logger).execute('original');
+    same('the snapshot records the files and settings before applying', [manifest.automatic, manifest.files, Object.keys(manifest.settings)],
+        [true, [{ path: managed, existed: true, stored: '0000' }, { path: missing, existed: false, stored: '0001' }], ['first', 'broken']]);
+    const restore = new actions.RestoreBackup(backupConfiguration, backendsUsed, files, logger, history);
+    restore.execute(backups[0].identifier);
+    same('restoring does not create another backup', history.list().map(entry => entry.identifier), [backups[0].identifier]);
     check('restoring brings files back and takes new ones away', files.readText(managed) === 'before\n' && !files.exists(missing));
     same('restoring gives targets their settings', settingsSeen.map(([key]) => key), ['first', 'broken']);
+    const prepared = apply.backup(look);
+    apply.execute(look, new Set(), prepared);
+    same('applying with a backup taken before the GDM prompt does not take a second backup',
+        history.list().map(backup => backup.identifier), [prepared, backups[0].identifier]);
     {
         // Backups made while the extension was still called Tiling My GNOME keep its settings under the old key.
         const legacy = `${backupConfiguration.backupsDirectory}/legacy-tiling`;
-        files.writeText(`${legacy}/manifest.json`, JSON.stringify({ identifier: 'legacy-tiling', files: [], settings: { tiling_my_gnome: { 'border-radius': '14' } } }));
+        files.writeText(`${legacy}/manifest.json`, JSON.stringify({ identifier: 'legacy-tiling', automatic: true, files: [], settings: { tiling_my_gnome: { 'border-radius': '14' } } }));
         const tile = new MemoryTiling();
-        new actions.RestoreBackup(backupConfiguration, [new backends.TileMyGnome(tile, gradient)], files, logger).execute('legacy-tiling');
+        new actions.RestoreBackup(backupConfiguration, [new backends.TileMyGnome(tile, gradient)], files, logger, history).execute('legacy-tiling');
         check('a backup from before the Tile My GNOME rename restores its window borders', tile.values['border-radius'] === '14', JSON.stringify(tile.values));
         files.removeTree(legacy);
     }
-    const remove = new actions.DeleteBackup(backupConfiguration, files);
-    remove.execute(backups[1].identifier);
-    check('an automatic backup can be deleted', list.execute().length === 1);
-    const manual = create.execute('Saved by hand');
-    for (let index = 0; index < 17; index++)
-        create.execute(`automatic ${index}`, false, true);
-    check('pruning keeps fifteen automatic backups, the original and the manual backup',
-        list.execute().length === 17 && list.execute().some(entry => entry.isOriginal)
-        && list.execute().some(entry => entry.identifier === manual.identifier));
-    remove.execute(manual.identifier);
-    remove.execute('original');
-    check('manual and original backups can be deleted', list.execute().length === 15);
-    apply.execute(look);
-    check('applying after deletion does not create another original', list.execute().length === 15
-        && !list.execute().some(entry => entry.isOriginal));
+    const directory = backupConfiguration.backupsDirectory;
+    files.writeText(`${directory}/original/manifest.json`, JSON.stringify({ is_original: true, automatic: false, files: [] }));
+    files.writeText(`${directory}/manual/manifest.json`, JSON.stringify({ automatic: false, files: [] }));
+    files.writeText(`${directory}/unrecognized/notes.txt`, 'Leave this alone');
+    for (let index = 1; index <= 12; index++) {
+        const day = String(index).padStart(2, '0');
+        files.writeText(`${directory}/old-${day}/manifest.json`, JSON.stringify({
+            automatic: true, files: [], created_at: `2020-01-${day}T00:00:00`, label: `Old ${index}`,
+        }));
+    }
+    for (const retired of ['original', 'manual', 'old-01']) {
+        let refused = false;
+        try { restore.execute(retired); } catch (error) { refused = error.message.includes('does not exist'); }
+        check(`retired backup ${retired} cannot be restored even before startup cleanup`, refused);
+    }
+    history.prune();
+    check('the upgrade retires original, manual and excess automatic backups',
+        ['original', 'manual', 'old-01', 'old-02', 'old-03'].every(name => !files.exists(`${directory}/${name}`))
+        && files.isFile(`${directory}/unrecognized/notes.txt`) && history.list().length === 10);
+    for (let index = 1; index <= 12; index++)
+        create.execute(`Automatic ${index}`);
+    same('each apply rotates the history to the ten newest automatic backups',
+        history.list().map(backup => backup.label), Array.from({ length: 10 }, (_, index) => `Automatic ${12 - index}`));
+    check('the limit applies to the saved files, not only the list',
+        files.list(directory).filter(name => name !== 'unrecognized').length === 10);
     const gtk = new backends.GtkSchemeTheme(backupConfiguration, gtkThemes, builder, accentRules, files);
     let stylesheet = '';
     let blur = '{"radius":12}';
@@ -1399,12 +1419,12 @@ const { Logger } = await import(`file://${root}/logger/index.js`);
     const gtkAsset = `${backupConfiguration.dataHome}/themes/ThemeMyGnome-GTK-saved/gtk-3.0/base/gtk.css`;
     files.writeText(gtkAsset, '/* saved base */');
     const visualTargets = [gtk, shell];
-    const visual = new actions.CreateBackup(backupConfiguration, visualTargets, files).execute('Visual settings');
+    const visual = new actions.CreateBackup(backupConfiguration, visualTargets, files, history).execute('Visual settings');
     files.removeTree(savedStylesheet);
     files.removeTree(gtkAsset);
     styles.clear();
     blur = '';
-    const restored = new actions.RestoreBackup(backupConfiguration, visualTargets, files, logger).execute(visual.identifier);
+    const restored = new actions.RestoreBackup(backupConfiguration, visualTargets, files, logger, history).execute(visual.identifier);
     check('a backup restores the generated GTK assets and the Shell stylesheet and blur',
         restored.failures.length === 0 && files.readText(gtkAsset) === '/* saved base */'
         && stylesheet === savedStylesheet && files.isFile(stylesheet) && blur === '{"radius":12}');
@@ -1804,6 +1824,76 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     files.removeTree(home);
 }
 
+// ── App grid order after GNOME updates the visible icons ─────────────────
+{
+    const { AppGridOrder } = await import(`file://${root}/shell_environment/app_grid_order/index.js`);
+    const signals = () => ({
+        handlers: new Map(),
+        connect(name, callback) { this.handlers.set(name, callback); return name; },
+        disconnect(name) { this.handlers.delete(name); },
+        emit(name) { this.handlers.get(name)?.(); },
+    });
+    const app = name => ({ name, visible: true });
+    const atlas = app('Atlas');
+    const browser = app('Browser');
+    const calendar = app('Calendar');
+    const files = app('Files');
+    const notes = app('Notes');
+    let pages = [[atlas, browser], [calendar, files], [notes]];
+    const display = {
+        ...signals(),
+        _redisplayWorkId: 'apps',
+        _grid: {
+            itemsPerPage: 2,
+            get nPages() { return pages.length; },
+            getItemsAtPage: page => pages[page],
+        },
+        getAllItems: () => pages.flat(),
+        _moveItem(item, page, position) {
+            const source = pages.find(items => items.includes(item));
+            source.splice(source.indexOf(item), 1);
+            pages = pages.filter(items => items.length > 0);
+            pages[page] ??= [];
+            pages[page].splice(position, 0, item);
+            for (let next = page; pages[next].length > 2; next++) {
+                pages[next + 1] ??= [];
+                pages[next + 1].unshift(...pages[next].splice(2));
+            }
+        },
+    };
+    let alphabetical = true;
+    const settings = { ...signals(), get_string: () => alphabetical ? 'saved layout' : '' };
+    const overview = { ...signals(), _overview: { controls: { appDisplay: display } }, _inItemDrag: false };
+    const queued = [];
+    const order = new AppGridOrder(settings, overview, workId => queued.push(workId));
+    const names = () => pages.map(items => items.map(item => item.name));
+
+    order.enable();
+    pages[0].shift();
+    display.emit('view-loaded');
+    same('pinning an app fills the gap with the next alphabetical icons across pages', names(),
+        [['Browser', 'Calendar'], ['Files', 'Notes']]);
+    pages.push([atlas]);
+    display.emit('view-loaded');
+    same('unpinning an app moves it back to its alphabetical position on the first page', names(),
+        [['Atlas', 'Browser'], ['Calendar', 'Files'], ['Notes']]);
+    overview._inItemDrag = true;
+    pages = [[calendar, atlas], [browser, files], [notes]];
+    display.emit('view-loaded');
+    check('alphabetical order lets GNOME show the position during a drag', pages[0][0] === calendar);
+    overview.emit('item-drag-end');
+    same('finishing the drag queues the native refresh', queued, ['apps']);
+    overview._inItemDrag = false;
+    display.emit('view-loaded');
+    check('the refresh after dragging sorts the grid again', pages[0][0] === atlas);
+    alphabetical = false;
+    pages = [[calendar, atlas], [browser, files], [notes]];
+    display.emit('view-loaded');
+    check('the manual layout stays in place when alphabetical order is off', pages[0][0] === calendar);
+    order.disable();
+    check('disabling the controller disconnects its signals', [display, overview, settings].every(actor => actor.handlers.size === 0));
+}
+
 // ── The worker, end to end ───────────────────────────────────────────────
 {
     const { WorkerClient } = await import(`file://${root}/environment/index.js`);
@@ -1913,11 +2003,13 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     };
     const migration = new actions.MigrateFromChameleon(new Configuration({ HOME: home }), fakePreferences, settingsStore, files);
     const done = migration.execute();
-    same('what is taken over is told', done, ['2 profiles', '1 color scheme', '1 backup', '1 wallpaper', 'settings', "Chameleon's switcher shortcut", "Chameleon's switcher at login", "Chameleon's Shell theme"]);
+    same('what is taken over is told', done, ['2 profiles', '1 color scheme', '1 wallpaper', 'settings', "Chameleon's switcher shortcut", "Chameleon's switcher at login", "Chameleon's Shell theme"]);
     const data = `${home}/.local/share/theme-my-gnome`;
     check('profiles are copied, never over newer ones', files.isFile(`${data}/profiles/red.json`) && files.readText(`${data}/profiles/blue.json`) === 'already here\n' && files.isFile(`${legacy}/profiles/red.json`));
-    check('schemes, backups and the login screen state come too', files.isFile(`${data}/schemes/glass.json`) && files.readText(`${data}/backups/original/files/0000`) === 'kept\n'
+    check('schemes and the login screen state come too', files.isFile(`${data}/schemes/glass.json`)
         && files.readText(`${data}/login-screen.sha256`) === 'abc\n' && !files.exists(`${data}/chameleon.log`));
+    check('Chameleon backups stay in Chameleon and the new list is empty',
+        files.isFile(`${legacy}/backups/original/manifest.json`) && !files.exists(`${data}/backups`));
     same('settings are taken over', [remembered.current, remembered.reopen, remembered.unattended, remembered.declined, remembered.quick],
         [`${data}/profiles/red.json`, 'always', true, ['kvantum'], [true, '<Super><Alt>p']]);
     check("Chameleon's shortcut is removed, others kept", settingsStore.values['org.gnome.settings-daemon.plugins.media-keys/custom-keybindings'] === "['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/']");

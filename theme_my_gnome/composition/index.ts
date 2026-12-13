@@ -123,8 +123,8 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         new backends.TileMyGnome(tileSettings, gradient),
         loginScreen,
     ];
-    const createBackup = new actions.CreateBackup(configuration, all, files);
-    const listBackups = new actions.ListBackups(configuration, files);
+    const backupHistory = new actions.BackupHistory(configuration, files);
+    const createBackup = new actions.CreateBackup(configuration, all, files, backupHistory);
     const saveProfile = new actions.SaveProfile(configuration, codec, files);
     return {
         configuration, files, preferences, appearances, codec, math, gradient, synchronization, shellStyles, displayManager, tileSettings, qtThemeBuilder,
@@ -137,13 +137,12 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         },
         actions: {
             applyAppearance: new actions.ApplyAppearance(all, synchronization,
-                new actions.FolderThemeBuilder(configuration, iconThemes, new SvgRecolorer(math), runner, files), createBackup, listBackups, appearances, logger),
+                new actions.FolderThemeBuilder(configuration, iconThemes, new SvgRecolorer(math), runner, files), createBackup, appearances, logger),
             updateLoginScreen: new actions.UpdateLoginScreen(loginScreen, synchronization, logger),
             allowUnattendedLoginScreen: new actions.AllowUnattendedLoginScreen(loginHelper, preferences),
             captureAppearance: new actions.CaptureAppearance(configuration, gsettings, ownExtensionSettings, tileSettings, ini, iconThemes, iconFamilies, fonts, gradient, appearances, files),
-            createBackup, listBackups,
-            restoreBackup: new actions.RestoreBackup(configuration, all, files, logger),
-            deleteBackup: new actions.DeleteBackup(configuration, files),
+            backupHistory,
+            restoreBackup: new actions.RestoreBackup(configuration, all, files, logger, backupHistory),
             saveProfile,
             loadProfile: new actions.LoadProfile(codec, files),
             listProfiles: new actions.ListProfiles(configuration, files),

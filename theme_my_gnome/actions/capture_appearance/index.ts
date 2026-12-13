@@ -1,3 +1,4 @@
+import { ORIGINAL_LAYOUT } from '../../backends/applications/index.js';
 import { DIALOGS_MARK, OWN_MARK } from '../../catalog/index.js';
 import type { IconFamilies, IconThemes } from '../../catalog/index.js';
 import type { Configuration } from '../../configuration/index.js';
@@ -10,8 +11,6 @@ import type { BorderGradient } from '../../palette/index.js';
 
 const INTERFACE = 'org.gnome.desktop.interface';
 const WM = 'org.gnome.desktop.wm.preferences';
-const SHELL = 'org.gnome.shell';
-const SHELL_LAYOUT = 'app-picker-layout';
 const ACCENT_RULE = /@define-color accent_color (#[0-9a-fA-F]{6});/;
 /** The accent as libadwaita reads it from GTK 4's gtk.css, written whatever the scheme. */
 const ACCENT_VARIABLE = /--accent-color: (#[0-9a-fA-F]{6});/g;
@@ -81,8 +80,7 @@ export class CaptureAppearance {
     }
 
     captureApplications(appearance: Appearance): void {
-        const layout = this.gsettings.get(SHELL, SHELL_LAYOUT);
-        appearance.applications.alphabeticalMenu = layout === '@aa{sv} []' || layout === '[]';
+        appearance.applications.alphabeticalMenu = Boolean(this.ownSettings.getString(ORIGINAL_LAYOUT));
         appearance.applications.dashToDock = this.ownSettings.get('native-dock-enabled') === 'true';
         const position = this.ownSettings.getString('native-dock-position');
         if (position === 'left' || position === 'right' || position === 'bottom')

@@ -4,11 +4,7 @@ import type { FileSystem } from '../../environment/index.js';
 import { BackupNotFoundError } from '../../errors/index.js';
 import { BackendResult } from '../../models/index.js';
 import type { Logger } from '../../logger/index.js';
-
-interface BackupManifest {
-    readonly files?: { path: string; existed: boolean; stored: string }[];
-    readonly settings?: Record<string, Record<string, string>>;
-}
+import type { BackupHistory, BackupManifest } from '../backup_history/index.js';
 
 /** Puts back every file and setting a backup kept; files that did not exist then are removed. */
 export class RestoreBackup {
@@ -17,16 +13,16 @@ export class RestoreBackup {
         private readonly backends: readonly Backend[],
         private readonly fileSystem: FileSystem,
         private readonly logger: Logger,
+        private readonly history: BackupHistory,
     ) {}
 
     read(identifier: string): BackupManifest {
         if (!identifier || identifier === '.' || identifier === '..' || identifier.includes('/'))
             throw new BackupNotFoundError('Invalid backup identifier.');
-        const directory = `${this.configuration.backupsDirectory}/${identifier}`;
-        const text = this.fileSystem.readText(`${directory}/manifest.json`);
-        if (text === null)
+        const manifest = this.history.find(identifier);
+        if (manifest === undefined)
             throw new BackupNotFoundError(`Backup '${identifier}' does not exist.`);
-        return JSON.parse(text) as BackupManifest;
+        return manifest;
     }
 
     execute(identifier: string, skipping: ReadonlySet<string> = new Set()): { failures: BackendResult[]; settings: Record<string, Record<string, string>> } {

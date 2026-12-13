@@ -5,7 +5,7 @@ import type { Backend } from '../backend/index.js';
 const SHELL = 'org.gnome.shell';
 const EXTENSION = 'org.gnome.shell.extensions.theme-my-gnome';
 const SHELL_LAYOUT = 'app-picker-layout';
-const ORIGINAL_LAYOUT = 'original-app-picker-layout';
+export const ORIGINAL_LAYOUT = 'original-app-picker-layout';
 const NATIVE_DOCK = 'native-dock-enabled';
 const DOCK_POSITION = 'native-dock-position';
 const DOCK_AUTO_HIDE = 'native-dock-auto-hide';
@@ -73,7 +73,7 @@ export class Applications implements Backend {
                 if (current !== null)
                     this.ownSettings.setString(ORIGINAL_LAYOUT, current);
             }
-            // An empty layout asks GNOME Shell to use its built-in alphabetical app order.
+            // Clear saved positions. The Shell controller keeps the displayed icons sorted as they change.
             this.settings.setRaw(SHELL, SHELL_LAYOUT, '@aa{sv} []');
             return;
         }

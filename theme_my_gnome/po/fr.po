@@ -52,13 +52,6 @@ msgid_plural "%s color schemes"
 msgstr[0] "%s jeu de couleurs"
 msgstr[1] "%s jeux de couleurs"
 
-#: theme_my_gnome/actions/migrate_from_chameleon/index.ts:102
-#, javascript-format
-msgid "%s backup"
-msgid_plural "%s backups"
-msgstr[0] "%s sauvegarde"
-msgstr[1] "%s sauvegardes"
-
 #: theme_my_gnome/actions/migrate_kvantum_schemes/index.ts:54
 #, javascript-format
 msgid "%s Kvantum color scheme"
@@ -305,21 +298,9 @@ msgstr "Mettez 0 pour des coins droits."
 msgid "Backups"
 msgstr "Sauvegardes"
 
-#: theme_my_gnome/preferences_window/pages/backups_page/index.ts:15
-msgid "One is taken before each apply; the newest fifteen are kept, and the original always."
-msgstr "Une est faite avant chaque application ; les quinze plus récentes sont gardées, et l’originale toujours."
-
-#: theme_my_gnome/preferences_window/pages/backups_page/index.ts:16
-msgid "Back up now"
-msgstr "Sauvegarder maintenant"
-
-#: theme_my_gnome/preferences_window/pages/backups_page/index.ts:18
-msgid "Saved by hand"
-msgstr "Enregistrée à la main"
-
-#: theme_my_gnome/preferences_window/pages/backups_page/index.ts:26
-msgid "Original configuration"
-msgstr "Configuration d’origine"
+#: theme_my_gnome/preferences_window/pages/backups_page/index.ts:20
+msgid "A backup is taken before each apply. The 10 newest backups are kept."
+msgstr "Une sauvegarde est créée avant chaque application. Les 10 plus récentes sont conservées."
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:27
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:31

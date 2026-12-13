@@ -4,9 +4,7 @@ import type { Backend } from '../../backends/index.js';
 import type { Configuration } from '../../configuration/index.js';
 import type { FileSystem } from '../../environment/index.js';
 import { BackupEntry } from '../../models/index.js';
-
-export const ORIGINAL_IDENTIFIER = 'original';
-const AUTOMATIC_BACKUPS_KEPT = 15;
+import type { BackupHistory } from '../backup_history/index.js';
 
 interface FileRecord {
     path: string;
@@ -14,41 +12,46 @@ interface FileRecord {
     stored: string;
 }
 
-/**
- * Keeps a copy of every file and setting the targets change, in the same layout Chameleon used, so its backups can
- * be restored too. Automatic backups (one before each apply) are pruned to the newest ones.
- */
+/** Takes an automatic snapshot before a look is applied. */
 export class CreateBackup {
-    constructor(private readonly configuration: Configuration, private readonly backends: readonly Backend[], private readonly fileSystem: FileSystem) {}
+    constructor(
+        private readonly configuration: Configuration,
+        private readonly backends: readonly Backend[],
+        private readonly fileSystem: FileSystem,
+        private readonly history: BackupHistory,
+    ) {}
 
-    execute(label: string, isOriginal = false, automatic = false, extraSettings: Record<string, Record<string, string>> = {}): BackupEntry {
-        const identifier = isOriginal ? ORIGINAL_IDENTIFIER : this.newIdentifier();
-        const directory = `${this.configuration.backupsDirectory}/${identifier}`;
-        if (this.fileSystem.exists(directory))
-            this.fileSystem.removeTree(directory);
-        this.fileSystem.makeDirectories(`${directory}/files`);
-        const createdAt = GLib.DateTime.new_now_local().format('%Y-%m-%dT%H:%M:%S') ?? '';
-        const manifest = {
-            identifier,
-            created_at: createdAt,
-            label,
-            is_original: isOriginal,
-            automatic,
-            files: this.copyFiles(`${directory}/files`),
-            settings: {
-                ...Object.fromEntries(this.backends.filter(backend => backend.isAvailable()).map(backend => [backend.key, backend.snapshotSettings()])),
-                ...extraSettings,
-            },
-        };
-        this.fileSystem.writeText(`${directory}/manifest.json`, JSON.stringify(manifest, null, 2));
-        if (automatic)
-            this.pruneAutomatic();
-        return new BackupEntry(identifier, createdAt, label, isOriginal, directory);
-    }
-
-    newIdentifier(): string {
+    execute(label: string, extraSettings: Record<string, Record<string, string>> = {}): BackupEntry {
         const now = GLib.DateTime.new_now_local();
-        return `${now.format('%Y%m%d-%H%M%S-')}${String(GLib.get_monotonic_time() % 1_000_000).padStart(6, '0')}`;
+        const timestamp = now.format('%Y%m%d-%H%M%S-%f');
+        const createdAt = now.format_iso8601();
+        if (timestamp === null || createdAt === null)
+            throw new Error('Could not format the backup date.');
+        const base = `${this.configuration.backupsDirectory}/`;
+        let identifier = timestamp;
+        while (this.fileSystem.exists(base + identifier))
+            identifier = `${timestamp}-${GLib.uuid_string_random()}`;
+        const directory = base + identifier;
+        this.fileSystem.makeDirectories(`${directory}/files`);
+        try {
+            const manifest = {
+                identifier,
+                created_at: createdAt,
+                label,
+                automatic: true,
+                files: this.copyFiles(`${directory}/files`),
+                settings: {
+                    ...Object.fromEntries(this.backends.filter(backend => backend.isAvailable()).map(backend => [backend.key, backend.snapshotSettings()])),
+                    ...extraSettings,
+                },
+            };
+            this.fileSystem.writeText(`${directory}/manifest.json`, JSON.stringify(manifest, null, 2));
+        } catch (error) {
+            this.fileSystem.removeTree(directory);
+            throw error;
+        }
+        this.history.prune(identifier);
+        return new BackupEntry(identifier, createdAt, label, directory);
     }
 
     copyFiles(destination: string): FileRecord[] {
@@ -67,21 +70,5 @@ export class CreateBackup {
             }
         }
         return records;
-    }
-
-    pruneAutomatic(): void {
-        const directory = this.configuration.backupsDirectory;
-        const automatic = [...this.fileSystem.list(directory)].sort().filter(name => {
-            if (name === ORIGINAL_IDENTIFIER)
-                return false;
-            try {
-                const manifest = JSON.parse(this.fileSystem.readText(`${directory}/${name}/manifest.json`) ?? 'null');
-                return manifest?.automatic === true && manifest.is_original !== true;
-            } catch {
-                return false;
-            }
-        });
-        for (const name of automatic.slice(0, Math.max(0, automatic.length - AUTOMATIC_BACKUPS_KEPT)))
-            this.fileSystem.removeTree(`${directory}/${name}`);
     }
 }

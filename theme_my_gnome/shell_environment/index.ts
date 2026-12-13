@@ -7,3 +7,4 @@ export { NativeDock } from './native_dock/index.js';
 export { OverviewBackdrop } from './overview_backdrop/index.js';
 export { ISLAND_CLASS, ISLANDS_CLASS, TopBar } from './top_bar/index.js';
 export { StartupOverview } from './startup_overview/index.js';
+export { AppGridOrder } from './app_grid_order/index.js';

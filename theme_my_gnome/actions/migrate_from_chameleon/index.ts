@@ -21,9 +21,8 @@ const QT_KEYS: Readonly<Record<string, string>> = { space: 'space', esc: 'Escape
 const QT_MODIFIERS: Readonly<Record<string, string>> = { meta: '<Super>', super: '<Super>', ctrl: '<Control>', control: '<Control>', alt: '<Alt>', shift: '<Shift>' };
 
 /**
- * Takes over what Chameleon, the app Theme My GNOME grew from, left: its profiles, color schemes and backups (copied,
- * so Chameleon keeps working until it is removed), its settings, and the parts of its desktop integration that would
- * now get in the way: its own switcher shortcut, which would fire with this one, and its Shell theme. Runs once.
+ * Imports Chameleon's profiles, color schemes and settings, and removes its conflicting switcher and Shell
+ * integration. Runs once.
  */
 export class MigrateFromChameleon {
     constructor(
@@ -40,7 +39,7 @@ export class MigrateFromChameleon {
         const legacy = this.configuration.legacyApplicationData;
         const done: string[] = [];
         if (this.fileSystem.isDirectory(legacy)) {
-            for (const folder of ['profiles', 'schemes', 'backups'] as const) {
+            for (const folder of ['profiles', 'schemes'] as const) {
                 const copied = this.copyFolder(`${legacy}/${folder}`, `${this.configuration.applicationData}/${folder}`);
                 if (copied > 0)
                     done.push(format(this.counted(folder, copied), copied));
@@ -92,14 +91,12 @@ export class MigrateFromChameleon {
         return copied;
     }
 
-    private counted(folder: 'profiles' | 'schemes' | 'backups', count: number): string {
+    private counted(folder: 'profiles' | 'schemes', count: number): string {
         switch (folder) {
         case 'profiles':
             return ngettext('%s profile', '%s profiles', count);
         case 'schemes':
             return ngettext('%s color scheme', '%s color schemes', count);
-        case 'backups':
-            return ngettext('%s backup', '%s backups', count);
         }
     }
 
