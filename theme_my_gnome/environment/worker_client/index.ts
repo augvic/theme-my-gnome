@@ -28,7 +28,11 @@ export type WorkerRequest =
     | { readonly command: 'wallpaper-previews'; readonly wallpapers: readonly string[] }
     | { readonly command: 'migrate' }
     | { readonly command: 'summarize'; readonly profile: string }
-    | { readonly command: 'apply'; readonly profile: string; readonly skipping: readonly string[] }
+    | { readonly command: 'create-backup' }
+    | { readonly command: 'restore-login-screen'; readonly identifier: string }
+    | { readonly command: 'restore-backup'; readonly identifier: string; readonly skipLoginScreen: boolean }
+    | { readonly command: 'prepare-apply'; readonly profile: string }
+    | { readonly command: 'apply'; readonly profile: string; readonly skipping: readonly string[]; readonly backupIdentifier: string }
     | { readonly command: 'login-screen-needs-password'; readonly profile: string }
     | { readonly command: 'update-login-screen'; readonly profile: string }
     | { readonly command: 'build-qt-theme' };
@@ -39,6 +43,10 @@ export interface WorkerReplies {
     migrate: { done: string[]; kvantum: string[] };
     summarize: { profile: ProfileSummary };
     apply: { results: TargetOutcome[]; backupIdentifier: string; shellStylesheet: string | null; shellBlur: BlurLook | null };
+    'create-backup': { identifier: string };
+    'prepare-apply': { identifier: string; skipLoginScreen: boolean; results: TargetOutcome[] };
+    'restore-login-screen': { result: TargetOutcome | null };
+    'restore-backup': { results: TargetOutcome[]; shellStylesheet: string | null };
     'login-screen-needs-password': { needsPassword: boolean };
     'update-login-screen': { result: TargetOutcome };
     'build-qt-theme': { built: boolean };

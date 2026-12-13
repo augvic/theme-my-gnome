@@ -8,6 +8,9 @@ import type { FontFormatter } from '../../formatting/index.js';
 import type { Appearance, CustomScheme, DisplayManager, ToolkitChoices } from '../../models/index.js';
 import type { ColorMath } from '../../palette/index.js';
 import type { Backend } from '../backend/index.js';
+import { SafeError } from '../../errors/index.js';
+import { _ } from '../../translation/index.js';
+import { GdmBackup } from './gdm_backup/index.js';
 import { SystemFont } from './system_font/index.js';
 import { SystemIconTheme } from './system_icon_theme/index.js';
 
@@ -28,6 +31,7 @@ export class LoginScreen implements Backend {
     private readonly systemIconTheme: SystemIconTheme;
     private readonly systemFont: SystemFont;
     private readonly stateFile: string;
+    private readonly backup: GdmBackup;
 
     constructor(
         configuration: Configuration,
@@ -42,6 +46,7 @@ export class LoginScreen implements Backend {
     ) {
         this.systemIconTheme = new SystemIconTheme(configuration, iconThemes, fileSystem);
         this.systemFont = new SystemFont(configuration, commandRunner, fileSystem);
+        this.backup = new GdmBackup(configuration, fileSystem, colorMath);
         this.stateFile = configuration.join(configuration.applicationData, 'login-screen.sha256');
     }
 
@@ -54,10 +59,32 @@ export class LoginScreen implements Backend {
     }
 
     snapshotSettings(): Record<string, string> {
-        return {};
+        try {
+            return { appearance: JSON.stringify(this.backup.capture()) };
+        } catch (error) {
+            return { unavailable: error instanceof Error ? error.message : String(error) };
+        }
     }
 
-    restoreSettings(): void {}
+    needsRestore(values: Readonly<Record<string, string>>): boolean {
+        if (!this.isAvailable() || values['appearance'] === undefined)
+            return false;
+        return this.snapshotSettings()['appearance'] !== values['appearance'];
+    }
+
+    restoreSettings(values: Readonly<Record<string, string>>): void {
+        if (values['appearance'] === undefined)
+            throw new SafeError(values['unavailable'] ?? _('This backup did not record the login screen appearance.'));
+        if (!this.needsRestore(values))
+            return;
+        const settings: unknown = JSON.parse(values['appearance']);
+        if (!Array.isArray(settings) || !settings.every(value => typeof value === 'string'))
+            throw new SafeError('The saved login screen appearance is invalid.');
+        this.fileSystem.removeTree(this.stateFile);
+        this.helper.restore(settings, this.permission.loginScreenUnattended());
+        if (this.needsRestore(values))
+            throw new SafeError(_('The login screen could not be restored to the saved appearance.'));
+    }
 
     apply(appearance: Appearance, toolkits: ToolkitChoices): void {
         this.update(appearance, toolkits);

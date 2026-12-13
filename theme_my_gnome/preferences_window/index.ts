@@ -57,12 +57,8 @@ export function fillWindow(window: Adw.PreferencesWindow, root: Composition, log
                 return;
             applying = true;
             const applied = root.appearances.copy(draft.appearance);
-            // Before asking: applying may end this very window with the preferences app, which opens again and finds the profile in use.
-            const previous = preferences.currentProfile();
-            markProfileInUse(root, applied);
             shell.apply(codec.dumps(applied)).then(reply => {
                 if ('cancelled' in reply) {
-                    preferences.setCurrentProfile(previous);
                     context.toast(_('Nothing was applied'));
                     return;
                 }
@@ -80,7 +76,6 @@ export function fillWindow(window: Adw.PreferencesWindow, root: Composition, log
                 dialog.add_response('close', _('Close'));
                 dialog.present(window);
             }).catch(error => {
-                preferences.setCurrentProfile(previous);
                 logger.error('Applying failed', error);
                 context.toast(error instanceof Error ? error.message : String(error));
             }).finally(() => {
@@ -172,20 +167,6 @@ export function fillWindow(window: Adw.PreferencesWindow, root: Composition, log
         if (appearance)
             draft.replace(appearance, true);
     });
-}
-
-/** The saved profile a look is exactly, apart from its name, is the one in use; with none, no profile is. */
-function markProfileInUse(root: Composition, look: Appearance): void {
-    const { actions, preferences, appearances } = root;
-    const same = (profile: Appearance) => appearances.equal({ ...look, name: '' }, { ...profile, name: '' });
-    const matching = actions.listProfiles.execute().find(entry => {
-        try {
-            return same(actions.loadProfile.execute(entry));
-        } catch {
-            return false;
-        }
-    });
-    preferences.setCurrentProfile(matching?.path ?? '');
 }
 
 /** What of a look a profile and the system can be told apart by, and read the same from both. */

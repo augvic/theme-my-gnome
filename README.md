@@ -23,7 +23,11 @@ centralizes all of it behind a few simple choices: **one color scheme**, **one a
 cursor and fonts. It works out everything behind them and writes it to every place each toolkit reads, so GNOME
 itself, GTK apps, Qt and KDE apps and terminals all match.
 
-It backs up your original configuration first, a snapshot before every apply, and can always put it back.
+It backs up your original configuration before the first apply and takes another backup before every apply.
+Restoring a backup fades out the desktop and reopens apps that need to restart. The newest 15 automatic
+backups are kept. Manual backups and the original are kept until you delete them. Backups also record
+the GDM login appearance. Restoring a different login appearance uses the same administrator authorization
+as applying a profile. Backups made before GDM support lack the saved login appearance.
 
 Theme My GNOME grew out of Chameleon, an AppImage app. On its first start it takes over Chameleon's profiles, color
 schemes, backups and settings.

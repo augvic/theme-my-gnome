@@ -23,12 +23,16 @@ export class ApplyAppearance {
         private readonly logger: Logger,
     ) {}
 
+    backup(appearance: Appearance, extraSettings: Record<string, Record<string, string>> = {}): string {
+        if (!this.listBackups.hasRecordedOriginal())
+            this.createBackup.execute('Original configuration', true, false, extraSettings);
+        return this.createBackup.execute(`Before applying “${appearance.name}”`, false, true, extraSettings).identifier;
+    }
+
     /** Every available target but those whose keys are in skipping. */
-    execute(appearance: Appearance, skipping: ReadonlySet<string> = new Set()): ApplyReport {
+    execute(appearance: Appearance, skipping: ReadonlySet<string> = new Set(), backupIdentifier?: string): ApplyReport {
         const report = new ApplyReport();
-        if (!this.listBackups.hasOriginal())
-            this.createBackup.execute('Original configuration', true);
-        report.backupIdentifier = this.createBackup.execute(`Before applying “${appearance.name}”`, false, true).identifier;
+        report.backupIdentifier = backupIdentifier ?? this.backup(appearance);
         const toolkits = this.prepareFolderColors(appearance, this.synchronization.toolkits(appearance), report);
         const resolved = this.appearances.copy(appearance);
         if (toolkits.gtkIconTheme)

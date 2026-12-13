@@ -23,9 +23,21 @@ export class UpdateLoginScreen {
         }
     }
 
+    restoreNeedsPassword(values: Readonly<Record<string, string>>): boolean {
+        return this.loginScreen.needsRestore(values) && this.loginScreen.needsPassword();
+    }
+
+    restore(values: Readonly<Record<string, string>>): BackendResult {
+        return this.change(() => this.loginScreen.restoreSettings(values));
+    }
+
     execute(appearance: Appearance): BackendResult {
+        return this.change(() => this.loginScreen.update(appearance, this.synchronization.toolkits(appearance)));
+    }
+
+    private change(operation: () => void): BackendResult {
         try {
-            this.loginScreen.update(appearance, this.synchronization.toolkits(appearance));
+            operation();
         } catch (error) {
             if (error instanceof SafeError)
                 return new BackendResult(this.loginScreen.key, this.loginScreen.label, false, error.message);

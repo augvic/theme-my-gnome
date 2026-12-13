@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import type { ReopenApps, WindowLayout } from '../../actions/index.js';
 import type { Clock, FileSystem, ProfileSummary, WorkerClient, WorkerReplies } from '../../environment/index.js';
 import type { Logger } from '../../logger/index.js';
-import type { OpenWindow } from '../../models/index.js';
+import type { AppRelaunch, OpenWindow } from '../../models/index.js';
 import type { Preferences } from '../../preferences/index.js';
 import type { StShellStyles } from '../../shell_environment/index.js';
 import type { ReopenPrompt } from '../reopen_prompt/index.js';
@@ -23,8 +23,6 @@ const MINIMUM_VEIL_MILLISECONDS = 350;
 const WALLPAPER_SETTLE_MILLISECONDS = 1100;
 /** The Shell and open apps redraw in their new colors shortly after the settings change. */
 const DESKTOP_SETTLE_MILLISECONDS = 500;
-/** Time allowed for applying the look before reopening the apps. */
-const APPLY_TIMEOUT_MILLISECONDS = 12_000;
 
 type Applied = WorkerReplies['apply'];
 
@@ -122,12 +120,50 @@ export class ProfileSwitcher {
     }
 
     /**
-     * Applies a look that is not a saved profile (the preferences window's draft) the same way: it does not become
-     * the current profile. null when the user cancelled it.
+     * Applies the preferences window's draft through the same flow as a saved profile.
+     * The matching saved profile, if any, becomes current only after the apply.
      */
     async applyDraft(text: string): Promise<Applied | null> {
         const { profile } = await this.worker.run({ command: 'summarize', profile: text });
         return this.apply(profile, text);
+    }
+
+    async createBackup(): Promise<WorkerReplies['create-backup']> {
+        if (this.busy)
+            throw new Error('Another look is being applied.');
+        this.busy = true;
+        try {
+            return await this.worker.run({ command: 'create-backup' });
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    async restoreBackup(identifier: string): Promise<WorkerReplies['restore-backup']> {
+        if (this.busy)
+            throw new Error('Another look is being applied.');
+        this.busy = true;
+        try {
+            const layout = this.reopenApps.captureLayout();
+            const relaunches = this.reopenApps.candidates(true, layout.windows);
+            const { result: login } = await this.worker.run({ command: 'restore-login-screen', identifier });
+            const reply = await this.transition(layout, relaunches, WALLPAPER_SETTLE_MILLISECONDS, async () => {
+                const restored = await this.worker.run({ command: 'restore-backup', identifier, skipLoginScreen: login !== null });
+                this.showStylesheet(restored.shellStylesheet);
+                this.preferences.setCurrentProfile('');
+                this.preferences.setAppliedLook('');
+                return { ...restored, results: login && !login.succeeded ? [...restored.results, login] : restored.results };
+            });
+            const failures = reply.results.filter(result => !result.succeeded);
+            if (failures.length > 0)
+                Main.notifyError(_('Backup restored with problems'), failures.map(result => `${result.label}: ${result.message}`).join('\n'));
+            return reply;
+        } catch (error) {
+            Main.notifyError('Theme My GNOME', error instanceof Error ? error.message : String(error));
+            throw error;
+        } finally {
+            this.busy = false;
+        }
     }
 
     private bindShortcut(): void {
@@ -203,15 +239,14 @@ export class ProfileSwitcher {
         }
     }
 
-    /** Whether open apps need reopening to show the profile; reapplying the profile in use counts, to fix what did not take. */
     /**
      * Whether open apps keep a look the new one changes: it is compared with what was applied last, which a saved
      * profile in use may no longer be (a changed look applied from the window is not one). Applying a saved profile
      * again always asks, to fix what did not take.
      */
     private lookChanges(profile: ProfileSummary, current: ProfileSummary | undefined): boolean {
-        const applied = this.preferences.appliedLook() || current?.look;
-        return applied === undefined || current?.path === profile.path || applied !== profile.look;
+        const applied = this.preferences.appliedLook();
+        return !applied || current?.path === profile.path || applied !== profile.look;
     }
 
     private async apply(profile: ProfileSummary, draft: string | null = null, layout?: WindowLayout): Promise<Applied | null> {
@@ -241,70 +276,68 @@ export class ProfileSwitcher {
             Main.notifyError('Theme My GNOME', format(_('Could not read the profile %s.'), profile.name));
             return null;
         }
-        const skipping = await this.updateLoginScreenFirst(text);
-        await this.fade.down(VEIL_IN_MILLISECONDS);
-        const blackAt = this.clock.now();
-        const settle = Math.max(DESKTOP_SETTLE_MILLISECONDS, current?.wallpaper !== profile.wallpaper ? WALLPAPER_SETTLE_MILLISECONDS : 0);
-        let appliedAt = 0;
-        const applyLook = async () => {
-            const reply = await Promise.race([
-                this.worker.run({ command: 'apply', profile: text, skipping }),
-                this.clock.sleep(APPLY_TIMEOUT_MILLISECONDS).then(() => undefined),
-            ]);
-            if (!reply)
-                throw new Error('Applying the profile took too long.');
-            this.finish(profile, reply, draft === null);
-            // Let Shell and the wallpaper redraw while apps reopen.
-            appliedAt = this.clock.now();
-            return reply;
-        };
-        const readyAt = () => Math.max(blackAt + MINIMUM_VEIL_MILLISECONDS, appliedAt ? appliedAt + settle : 0);
-        const applied = await this.reopenApps.around(relaunches, applyLook, this.preparePreferences, () => this.clock.now() >= readyAt()).catch(error => {
-            this.logger.error('Applying the profile failed', error);
-            return null;
+        const backup = await this.worker.run({ command: 'prepare-apply', profile: text });
+        const login = backup.skipLoginScreen ? null : await this.updateLoginScreenFirst(text);
+        const skipping = backup.skipLoginScreen || login ? ['login_screen'] : [];
+        const settle = current?.wallpaper !== profile.wallpaper ? WALLPAPER_SETTLE_MILLISECONDS : DESKTOP_SETTLE_MILLISECONDS;
+        return this.transition(layout, relaunches, settle, async () => {
+            const reply = await this.worker.run({ command: 'apply', profile: text, skipping, backupIdentifier: backup.identifier });
+            const results = [...backup.results, ...reply.results, ...(login ? [login] : [])];
+            const applied = { ...reply, results };
+            this.finish(profile, applied);
+            return applied;
         });
-        const wait = readyAt() - this.clock.now();
-        if (wait > 0)
-            await this.clock.sleep(wait);
+    }
+
+    private async transition<Result>(
+        layout: WindowLayout, relaunches: readonly AppRelaunch[], settle: number, operation: () => Promise<Result>,
+    ): Promise<Result> {
         try {
-            if (relaunches.some(relaunch => relaunch.windows.length > 0))
-                layout.restore();
+            await this.fade.down(VEIL_IN_MILLISECONDS);
+            let readyAt = this.clock.now() + MINIMUM_VEIL_MILLISECONDS;
+            try {
+                return await this.reopenApps.around(relaunches, async () => {
+                    const reply = await operation();
+                    readyAt = Math.max(readyAt, this.clock.now() + settle);
+                    return reply;
+                }, this.preparePreferences, () => this.clock.now() >= readyAt);
+            } finally {
+                const wait = readyAt - this.clock.now();
+                if (wait > 0)
+                    await this.clock.sleep(wait);
+                if (relaunches.some(relaunch => relaunch.windows.length > 0))
+                    layout.restore();
+            }
         } finally {
             await this.fade.up(VEIL_OUT_MILLISECONDS);
         }
-        if (!applied)
-            throw new Error('Applying did not finish.');
-        return applied;
     }
 
     /**
      * The login screen needs the administrator password: it is updated on its own before the screen goes dark, so the
      * system's password dialog is in plain sight.
      */
-    private async updateLoginScreenFirst(profile: string): Promise<string[]> {
-        try {
-            if (!(await this.worker.run({ command: 'login-screen-needs-password', profile })).needsPassword)
-                return [];
-            const { result } = await this.worker.run({ command: 'update-login-screen', profile });
-            if (!result.succeeded)
-                this.logger.warn(`The login screen was not updated: ${result.message}`);
-        } catch (error) {
-            this.logger.error('Updating the login screen failed', error);
-        }
-        return ['login_screen'];
+    private async updateLoginScreenFirst(profile: string): Promise<WorkerReplies['update-login-screen']['result'] | null> {
+        if (!(await this.worker.run({ command: 'login-screen-needs-password', profile })).needsPassword)
+            return null;
+        const { result } = await this.worker.run({ command: 'update-login-screen', profile });
+        return result;
     }
 
-    private finish(profile: ProfileSummary, reply: Applied, isProfile: boolean): void {
+    private showStylesheet(path: string | null): void {
+        if (path === null)
+            return;
+        if (path)
+            this.shellStyles.load(path);
+        else
+            this.shellStyles.clear();
+        this.preferences.setShellStylesheet(path);
+    }
+
+    private finish(profile: ProfileSummary, reply: Applied): void {
         this.preferences.setAppliedLook(profile.look);
-        if (isProfile)
-            this.preferences.setCurrentProfile(profile.path);
-        if (reply.shellStylesheet !== null) {
-            if (reply.shellStylesheet)
-                this.shellStyles.load(reply.shellStylesheet);
-            else
-                this.shellStyles.clear();
-            this.preferences.setShellStylesheet(reply.shellStylesheet);
-        }
+        this.preferences.setCurrentProfile(profile.path);
+        this.showStylesheet(reply.shellStylesheet);
         this.preferences.setShellBlur(reply.shellBlur === null ? '' : JSON.stringify(reply.shellBlur));
         for (const failure of reply.results.filter(result => !result.succeeded))
             this.logger.warn(`${failure.label} failed: ${failure.message}`);

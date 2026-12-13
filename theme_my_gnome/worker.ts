@@ -6,7 +6,7 @@ import System from 'system';
 
 import { compose, extensionSettings } from './composition/index.js';
 import type { Composition } from './composition/index.js';
-import { applyChatGptAppearance } from './environment/chatgpt_appearance/index.js';
+import { applyChatGptAppearance, captureChatGptAppearance, restoreChatGptAppearance } from './environment/chatgpt_appearance/index.js';
 import type { ProfileSummary, WorkerReplies, WorkerRequest } from './environment/index.js';
 import { Logger } from './logger/index.js';
 import { _, LANGUAGE_KEY, useLanguage } from './translation/index.js';
@@ -75,15 +75,67 @@ async function answer(root: Composition, request: WorkerRequest): Promise<Worker
         return { done: root.actions.migrateFromChameleon.execute(), kvantum: root.actions.migrateKvantumSchemes.execute() };
     case 'summarize': {
         const appearance = root.codec.loads(request.profile);
-        return { profile: summary(root, '', appearance.name, appearance) };
+        const comparable = { ...appearance, name: '' };
+        const matching = root.actions.listProfiles.execute().find(entry => {
+            try {
+                const saved = root.actions.loadProfile.execute(entry);
+                return root.appearances.equal(comparable, { ...saved, name: '' });
+            } catch {
+                return false;
+            }
+        });
+        return { profile: summary(root, matching?.path ?? '', appearance.name, appearance) };
+    }
+    case 'create-backup': {
+        const chatgpt = await captureChatGptAppearance();
+        const backup = root.actions.createBackup.execute(_('Saved by hand'), false, false, chatgpt ? { chatgpt } : {});
+        return { identifier: backup.identifier };
+    }
+    case 'restore-login-screen': {
+        const values = root.actions.restoreBackup.read(request.identifier).settings?.['login_screen'] ?? {};
+        const login = root.actions.updateLoginScreen;
+        return { result: login.restoreNeedsPassword(values) ? outcome(login.restore(values)) : null };
+    }
+    case 'restore-backup': {
+        const skipping = request.skipLoginScreen ? new Set(['login_screen']) : new Set<string>();
+        const { failures, settings } = root.actions.restoreBackup.execute(request.identifier, skipping);
+        const results = failures.map(outcome);
+        if (root.displayManager.key === 'gdm' && !request.skipLoginScreen && !settings['login_screen'])
+            results.push(outcome(root.actions.updateLoginScreen.restore({})));
+        if (settings['chatgpt']) {
+            try {
+                await restoreChatGptAppearance(settings['chatgpt']);
+            } catch (error) {
+                printerr(String(error));
+                results.push({ target: 'chatgpt', label: 'ChatGPT Desktop', succeeded: false, message: String(error) });
+            }
+        }
+        return { results, shellStylesheet: root.shellStyles.requested };
+    }
+    case 'prepare-apply': {
+        const appearance = root.codec.loads(request.profile);
+        let chatgpt: Record<string, string> | null = null;
+        const results: ReturnType<typeof outcome>[] = [];
+        try {
+            chatgpt = await captureChatGptAppearance();
+        } catch (error) {
+            printerr(String(error));
+            results.push({ target: 'chatgpt', label: 'ChatGPT Desktop', succeeded: false, message: _('Could not back up the ChatGPT theme') });
+        }
+        const identifier = root.actions.applyAppearance.backup(appearance, chatgpt ? { chatgpt } : {});
+        const loginIssue = root.actions.restoreBackup.read(identifier).settings?.['login_screen']?.['unavailable'];
+        if (loginIssue)
+            results.push({ target: 'login_screen', label: 'Login screen', succeeded: false, message: loginIssue });
+        return { identifier, skipLoginScreen: Boolean(loginIssue), results };
     }
     case 'apply': {
         const appearance = root.codec.loads(request.profile);
-        const report = root.actions.applyAppearance.execute(appearance, new Set(request.skipping));
+        const chatgpt = root.actions.restoreBackup.read(request.backupIdentifier).settings?.['chatgpt'];
+        const report = root.actions.applyAppearance.execute(appearance, new Set(request.skipping), request.backupIdentifier);
         const results = report.results.map(outcome);
         try {
             const scheme = root.catalogs.colorSchemes.find(appearance.themes.colorScheme);
-            if (await applyChatGptAppearance(scheme, appearance.colors.accent, root.math))
+            if (chatgpt && await applyChatGptAppearance(scheme, appearance.colors.accent, root.math))
                 results.push({ target: 'chatgpt', label: 'ChatGPT Desktop', succeeded: true, message: '' });
         } catch (error) {
             printerr(`Could not apply the ChatGPT theme: ${error instanceof Error ? error.message : String(error)}`);
@@ -121,7 +173,9 @@ try {
     useLanguage(`${directory}/locale`, settings.get_string(LANGUAGE_KEY));
     const request = JSON.parse(System.programArgs[0] ?? '') as WorkerRequest;
     const root = compose(directory, settings, new Logger('theme-my-gnome-worker'));
-    print(JSON.stringify({ ok: true, value: await answer(root, request) }));
+    const value = await answer(root, request);
+    Gio.Settings.sync();
+    print(JSON.stringify({ ok: true, value }));
 } catch (error) {
     printerr(error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error));
     print(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));

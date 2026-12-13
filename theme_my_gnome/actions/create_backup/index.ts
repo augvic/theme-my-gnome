@@ -21,7 +21,7 @@ interface FileRecord {
 export class CreateBackup {
     constructor(private readonly configuration: Configuration, private readonly backends: readonly Backend[], private readonly fileSystem: FileSystem) {}
 
-    execute(label: string, isOriginal = false, automatic = false): BackupEntry {
+    execute(label: string, isOriginal = false, automatic = false, extraSettings: Record<string, Record<string, string>> = {}): BackupEntry {
         const identifier = isOriginal ? ORIGINAL_IDENTIFIER : this.newIdentifier();
         const directory = `${this.configuration.backupsDirectory}/${identifier}`;
         if (this.fileSystem.exists(directory))
@@ -35,7 +35,10 @@ export class CreateBackup {
             is_original: isOriginal,
             automatic,
             files: this.copyFiles(`${directory}/files`),
-            settings: Object.fromEntries(this.backends.filter(backend => backend.isAvailable()).map(backend => [backend.key, backend.snapshotSettings()])),
+            settings: {
+                ...Object.fromEntries(this.backends.filter(backend => backend.isAvailable()).map(backend => [backend.key, backend.snapshotSettings()])),
+                ...extraSettings,
+            },
         };
         this.fileSystem.writeText(`${directory}/manifest.json`, JSON.stringify(manifest, null, 2));
         if (automatic)
@@ -69,8 +72,11 @@ export class CreateBackup {
     pruneAutomatic(): void {
         const directory = this.configuration.backupsDirectory;
         const automatic = [...this.fileSystem.list(directory)].sort().filter(name => {
+            if (name === ORIGINAL_IDENTIFIER)
+                return false;
             try {
-                return JSON.parse(this.fileSystem.readText(`${directory}/${name}/manifest.json`) ?? 'null')?.automatic === true;
+                const manifest = JSON.parse(this.fileSystem.readText(`${directory}/${name}/manifest.json`) ?? 'null');
+                return manifest?.automatic === true && manifest.is_original !== true;
             } catch {
                 return false;
             }

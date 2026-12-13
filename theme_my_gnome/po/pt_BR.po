@@ -308,8 +308,8 @@ msgid "Backups"
 msgstr "Backups"
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:15
-msgid "One is taken before each apply; the newest fifteen are kept, and the original always."
-msgstr "Um é feito antes de cada aplicação; os quinze mais recentes são mantidos, e o original sempre."
+msgid "The 15 newest automatic backups are kept. Manual backups and the original are kept until you delete them."
+msgstr "Os 15 backups automáticos mais recentes são mantidos. Os backups manuais e o original ficam guardados até você excluí-los."
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:16
 msgid "Back up now"
@@ -333,8 +333,8 @@ msgid "Restore this backup?"
 msgstr "Restaurar este backup?"
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:29
-msgid "Every file and setting it kept is put back. Apps may need to start again to show it."
-msgstr "Todos os arquivos e ajustes que ele guardou voltam. Os apps podem precisar abrir de novo para mostrar isso."
+msgid "The desktop will fade out while the saved settings are restored. Apps that need to restart will reopen. Save any unsaved work before continuing."
+msgstr "A tela escurecerá enquanto as configurações salvas são restauradas. Os apps que precisarem reiniciar serão reabertos. Salve seu trabalho antes de continuar."
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:30
 #: theme_my_gnome/ui/reopen_prompt/index.ts:70
@@ -967,3 +967,18 @@ msgstr "Eles são fechados na hora, então salve antes o que estiver aberto nele
 
 msgid "Chromium cannot restore private windows or their tabs."
 msgstr "O Chromium não consegue restaurar janelas anônimas nem suas abas."
+
+msgid "Backup restored with problems"
+msgstr "Backup restaurado com problemas"
+
+msgid "Delete this backup?"
+msgstr "Excluir este backup?"
+
+msgid "Could not back up the ChatGPT theme"
+msgstr "Não foi possível fazer backup do tema do ChatGPT"
+
+msgid "This backup did not record the login screen appearance."
+msgstr "Este backup não registrou a aparência da tela de login."
+
+msgid "The login screen could not be restored to the saved appearance."
+msgstr "Não foi possível restaurar a aparência salva da tela de login."

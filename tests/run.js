@@ -1201,6 +1201,7 @@ for (const { scheme, accent, icons, cursor, arguments: wanted } of parity.login_
 
 {
     const { loginRoot, runner, login } = loginSetup();
+    const originalLogin = login.snapshotSettings();
     files.writeText(`${loginRoot}/etc/dconf/db/gdm.d/90-chameleon`, "[org/gnome/desktop/interface]\naccent-color='red'\n");
     const appearance = appearances.create();
     appearance.themes.colorScheme = 'adwaita:dark';
@@ -1217,6 +1218,15 @@ for (const { scheme, accent, icons, cursor, arguments: wanted } of parity.login_
     check('asked with the password', runner.prompts.length === 1 && runner.prompts[0][1] === '/bin/sh' && runner.prompts[0][4] === 'theme-my-gnome-login-screen');
     login.apply(appearance, choices);
     check('nothing asked again when nothing changed', runner.prompts.length === 1 && !login.hasChanges(appearance, choices));
+    const themedLogin = login.snapshotSettings();
+    login.restoreSettings(originalLogin);
+    check('restoring the original removes the GDM override', !files.exists(`${loginRoot}/etc/dconf/db/gdm.d/90-theme-my-gnome`));
+    check('restoring GDM invalidates the apply fingerprint', login.hasChanges(appearance, choices));
+    login.restoreSettings(themedLogin);
+    same('themed GDM settings round trip through a backup', files.readText(`${loginRoot}/etc/dconf/db/gdm.d/90-theme-my-gnome`), dconf);
+    const prompts = runner.prompts.length;
+    login.restoreSettings(themedLogin);
+    check('restoring the same GDM state does not ask for authorization', runner.prompts.length === prompts);
     files.removeTree(loginRoot);
 }
 
@@ -1363,14 +1373,41 @@ const { Logger } = await import(`file://${root}/logger/index.js`);
         check('a backup from before the Tile My GNOME rename restores its window borders', tile.values['border-radius'] === '14', JSON.stringify(tile.values));
         files.removeTree(legacy);
     }
-    let kept = false;
-    try { new actions.DeleteBackup(backupConfiguration, files).execute('original'); } catch (error) { kept = error.message.includes('original'); }
-    check('the original backup cannot be deleted', kept);
-    new actions.DeleteBackup(backupConfiguration, files).execute(backups[1].identifier);
-    check('a backup can be deleted', list.execute().length === 1);
+    const remove = new actions.DeleteBackup(backupConfiguration, files);
+    remove.execute(backups[1].identifier);
+    check('an automatic backup can be deleted', list.execute().length === 1);
+    const manual = create.execute('Saved by hand');
     for (let index = 0; index < 17; index++)
         create.execute(`automatic ${index}`, false, true);
-    check('automatic backups are pruned to fifteen', list.execute().length === 16, String(list.execute().length));
+    check('pruning keeps fifteen automatic backups, the original and the manual backup',
+        list.execute().length === 17 && list.execute().some(entry => entry.isOriginal)
+        && list.execute().some(entry => entry.identifier === manual.identifier));
+    remove.execute(manual.identifier);
+    remove.execute('original');
+    check('manual and original backups can be deleted', list.execute().length === 15);
+    apply.execute(look);
+    check('applying after deletion does not create another original', list.execute().length === 15
+        && !list.execute().some(entry => entry.isOriginal));
+    const gtk = new backends.GtkSchemeTheme(backupConfiguration, gtkThemes, builder, accentRules, files);
+    let stylesheet = '';
+    let blur = '{"radius":12}';
+    const styles = { load: path => stylesheet = path, clear: () => stylesheet = '', current: () => stylesheet };
+    const shell = new backends.GnomeShellTheme(backupConfiguration, `${root}/backends/gnome_shell_theme/overview.css.in`,
+        `${root}/backends/gnome_shell_theme/shell.css.in`, math, files, styles, { shellBlur: () => blur, setShellBlur: value => blur = value });
+    shell.apply(look, synchronization.toolkits(look));
+    const savedStylesheet = stylesheet;
+    const gtkAsset = `${backupConfiguration.dataHome}/themes/ThemeMyGnome-GTK-saved/gtk-3.0/base/gtk.css`;
+    files.writeText(gtkAsset, '/* saved base */');
+    const visualTargets = [gtk, shell];
+    const visual = new actions.CreateBackup(backupConfiguration, visualTargets, files).execute('Visual settings');
+    files.removeTree(savedStylesheet);
+    files.removeTree(gtkAsset);
+    styles.clear();
+    blur = '';
+    const restored = new actions.RestoreBackup(backupConfiguration, visualTargets, files, logger).execute(visual.identifier);
+    check('a backup restores the generated GTK assets and the Shell stylesheet and blur',
+        restored.failures.length === 0 && files.readText(gtkAsset) === '/* saved base */'
+        && stylesheet === savedStylesheet && files.isFile(stylesheet) && blur === '{"radius":12}');
     files.removeTree(home);
 }
 {
@@ -1784,8 +1821,17 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     const described = await new WorkerClient(`${root}/worker.js`, quiet).run({ command: 'describe' });
     same('the worker describes the profiles for the switcher', described.profiles.map(summary => [summary.name, summary.accent, summary.wallpaper, summary.dark]),
         [['Glass', '#e66100', '/pictures/glass.png', false]]);
+    const draft = appearances.copy(profile);
+    draft.name = 'Custom profile';
+    const client = new WorkerClient(`${root}/worker.js`, quiet);
+    const summarized = await client.run({ command: 'summarize', profile: codec.dumps(draft) });
+    check('applying a draft identifies a matching saved profile in the worker',
+        summarized.profile.path === described.profiles[0]?.path && summarized.profile.look === described.profiles[0]?.look);
+    draft.colors.accent = '#3584e4';
+    const customized = await client.run({ command: 'summarize', profile: codec.dumps(draft) });
+    check('a modified draft has no matching saved profile', customized.profile.path === '');
     let refused = '';
-    try { await new WorkerClient(`${root}/worker.js`, quiet).run({ command: 'apply', profile: '{', skipping: [] }); } catch (error) { refused = error.message; }
+    try { await new WorkerClient(`${root}/worker.js`, quiet).run({ command: 'prepare-apply', profile: '{' }); } catch (error) { refused = error.message; }
     check('the worker reports what went wrong', refused.length > 0, refused);
     files.removeTree(home);
 }
@@ -2003,6 +2049,18 @@ if (canRebuild) {
         added.includes('.default.login-dialog-button.next-button { color: #ffffff; background-color: #f2391f; }')
         && !/-st-accent-(fg-)?color/.test(added), added.slice(0, 600));
     check('one set of login rules, in the scheme', !css.includes('chameleon login') && !css.includes('#ff0000') && css.split('/* >>> theme-my-gnome login >>> */').length === 2 && css.includes('#10202a'), css.slice(-400));
+    const { GdmBackup } = await import(`file://${root}/backends/login_screen/gdm_backup/index.js`);
+    const gdmBackup = new GdmBackup(new Configuration({ THEME_MY_GNOME_SYSTEM_ROOT: themeRoot }), files, math);
+    const saved = gdmBackup.capture();
+    const reset = runHelper(themeRoot, 'restore', '--manager', 'gdm');
+    const stockCss = new TextDecoder().decode(Gio.Resource.load(resourcePath).lookup_data('/org/gnome/shell/theme/gnome-shell-dark.css', 0).toArray());
+    check('restoring stock GDM brings back the packaged resource', reset.succeeded && stockCss === original, reset.stderr);
+    const restored = runHelper(themeRoot, 'restore', '--manager', 'gdm', ...saved);
+    const restoredCss = new TextDecoder().decode(Gio.Resource.load(resourcePath).lookup_data('/org/gnome/shell/theme/gnome-shell-dark.css', 0).toArray());
+    check('restoring a custom GDM backup recreates the exact login stylesheet', restored.succeeded && restoredCss === css, restored.stderr);
+    same('restoring custom GDM preserves all saved options', gdmBackup.capture(), saved);
+    compile(css.replace(/^\/\* theme-my-gnome palette: .*\*\/\n/m, ''), resourcePath);
+    same('GDM themes made before backup support expose their palette through the existing rules', gdmBackup.capture(), saved);
     files.removeTree(themeRoot);
 
     // GDM's menus and dialogs: the helper colors GNOME's dark rules as tools/shell_template.js and the extension do.

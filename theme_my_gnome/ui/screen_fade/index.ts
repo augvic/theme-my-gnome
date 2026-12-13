@@ -1,7 +1,10 @@
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+const FRAME_TIMEOUT_MILLISECONDS = 250;
 
 /**
  * A black layer over the whole screen, the top bar and every window included, so a new look is applied unseen: panels
@@ -10,9 +13,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 export class ScreenFade {
     private veil: St.Widget | null = null;
 
-    down(milliseconds: number): Promise<void> {
+    async down(milliseconds: number): Promise<void> {
         const veil = this.ensure();
-        return this.ease(veil, 255, milliseconds);
+        // Clutter can skip the first implicit transition before the new actor has been laid out.
+        await this.waitForFrame(veil);
+        if (this.veil === veil)
+            await this.ease(veil, 255, milliseconds, Clutter.AnimationMode.EASE_OUT_CUBIC);
     }
 
     async up(milliseconds: number): Promise<void> {
@@ -23,8 +29,9 @@ export class ScreenFade {
     }
 
     destroy(): void {
-        this.veil?.destroy();
+        const veil = this.veil;
         this.veil = null;
+        veil?.destroy();
     }
 
     private ensure(): St.Widget {
@@ -38,10 +45,32 @@ export class ScreenFade {
         return veil;
     }
 
-    private ease(veil: St.Widget, opacity: number, milliseconds: number): Promise<void> {
+    private waitForFrame(veil: St.Widget): Promise<void> {
+        return new Promise(resolve => {
+            const stage = global.stage;
+            const finish = () => {
+                stage.disconnect(updated);
+                veil.disconnect(destroyed);
+                if (timeout !== 0)
+                    GLib.source_remove(timeout);
+                resolve();
+            };
+            const updated = stage.connect('after-update', finish);
+            const destroyed = veil.connect('destroy', finish);
+            // A sleeping display may have no frame clock updates.
+            let timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME_TIMEOUT_MILLISECONDS, () => {
+                timeout = 0;
+                finish();
+                return GLib.SOURCE_REMOVE;
+            });
+            stage.queue_redraw();
+        });
+    }
+
+    private ease(veil: St.Widget, opacity: number, milliseconds: number, mode = Clutter.AnimationMode.EASE_IN_OUT_CUBIC): Promise<void> {
         return new Promise(resolve => {
             veil.remove_all_transitions();
-            veil.ease({ opacity, duration: milliseconds, mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC, onStopped: () => resolve() });
+            veil.ease({ opacity, duration: milliseconds, mode, onStopped: () => resolve() });
         });
     }
 }

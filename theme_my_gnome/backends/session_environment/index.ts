@@ -4,6 +4,7 @@ import { QT_PLATFORM_THEME } from '../../synchronization/index.js';
 import type { Appearance, ToolkitChoices } from '../../models/index.js';
 import type { Backend } from '../backend/index.js';
 
+const MANAGED_VARIABLES = ['XCURSOR_THEME', 'XCURSOR_SIZE', 'QT_QPA_PLATFORMTHEME', 'QT_PLUGIN_PATH', 'QT_WAYLAND_DECORATION', 'GTK_USE_PORTAL'];
 const FILE_CHOOSER = 'org.freedesktop.impl.portal.FileChooser';
 
 /** The cursor and Qt platform variables apps need, for the next login and for apps started from now on. */
@@ -35,10 +36,14 @@ export class SessionEnvironment implements Backend {
     }
 
     snapshotSettings(): Record<string, string> {
-        return {};
+        const variables = this.sessionBus.environment?.(MANAGED_VARIABLES);
+        return variables ? { environment: JSON.stringify(variables) } : {};
     }
 
-    restoreSettings(): void {}
+    restoreSettings(values: Readonly<Record<string, string>>): void {
+        if (values['environment'] !== undefined)
+            this.sessionBus.restoreEnvironment?.(MANAGED_VARIABLES, JSON.parse(values['environment']));
+    }
 
     apply(appearance: Appearance, toolkits: ToolkitChoices): void {
         const variables = this.variables(appearance, toolkits);

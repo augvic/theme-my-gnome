@@ -40,7 +40,15 @@ export class GtkSchemeTheme implements Backend {
     }
 
     managedFiles(): string[] {
-        return [];
+        return this.fileSystem.list(this.themes)
+            .filter(name => GENERATED_PREFIXES.some(prefix => name.startsWith(prefix)))
+            .flatMap(name => this.themeFiles(`${this.themes}/${name}`));
+    }
+
+    private themeFiles(path: string): string[] {
+        if (this.fileSystem.isDirectory(path))
+            return this.fileSystem.list(path).flatMap(name => this.themeFiles(`${path}/${name}`));
+        return this.fileSystem.isFile(path) ? [path] : [];
     }
 
     snapshotSettings(): Record<string, string> {

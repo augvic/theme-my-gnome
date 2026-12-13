@@ -19,12 +19,13 @@ export class ListBackups {
             if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest))
                 continue;
             const data = manifest as Record<string, unknown>;
-            entries.push(new BackupEntry(String(data['identifier'] ?? name), String(data['created_at'] ?? ''), String(data['label'] ?? ''), data['is_original'] === true, `${directory}/${name}`));
+            entries.push(new BackupEntry(name, String(data['created_at'] ?? ''), String(data['label'] ?? ''), data['is_original'] === true, `${directory}/${name}`));
         }
         return entries.sort((a, b) => Number(!a.isOriginal) - Number(!b.isOriginal) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
     }
 
-    hasOriginal(): boolean {
-        return this.execute().some(entry => entry.isOriginal);
+    hasRecordedOriginal(): boolean {
+        return this.fileSystem.isFile(`${this.configuration.backupsDirectory}/.original-deleted`)
+            || this.execute().some(entry => entry.isOriginal);
     }
 }

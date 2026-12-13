@@ -58,7 +58,14 @@ export class LoginScreenHelper {
      * when allowed but missing (one password), or with the password otherwise.
      */
     apply(argumentsList: readonly string[], unattended: boolean): void {
-        const command = ['apply', ...argumentsList];
+        this.change(['apply', ...argumentsList], unattended);
+    }
+
+    restore(argumentsList: readonly string[], unattended: boolean): void {
+        this.change(['restore', '--manager', 'gdm', ...argumentsList], unattended);
+    }
+
+    private change(command: readonly string[], unattended: boolean): void {
         if (unattended && this.isInstalled())
             this.run(['pkexec', this.installed, ...command]);
         else if (unattended)

@@ -348,7 +348,9 @@ export class ReopenApps {
     private startWindowApp(relaunch: AppRelaunch, openPreferences?: () => Promise<boolean>): WindowPlacement | undefined {
         if (!isExtensionPreferencesApp(relaunch.app)) {
             const placement = relaunch.windows.length > 0 ? this.openWindows.place(relaunch.windows) : undefined;
-            this.launcher.open(relaunch);
+            const command = this.chromium && relaunch.command.includes('--restore-last-session')
+                ? this.chromium.forLaunch(relaunch.command) : relaunch.command;
+            this.launcher.open({ ...relaunch, command });
             return placement;
         }
         if (!openPreferences || relaunch.windows.length === 0)

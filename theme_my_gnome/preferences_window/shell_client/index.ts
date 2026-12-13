@@ -12,12 +12,24 @@ export type ApplyReply = WorkerReplies['apply'] | { cancelled: true };
  */
 export class ShellClient {
     apply(profile: string): Promise<ApplyReply> {
+        return this.request<ApplyReply>('ApplyAppearance', profile);
+    }
+
+    createBackup(): Promise<WorkerReplies['create-backup']> {
+        return this.request<WorkerReplies['create-backup']>('CreateBackup');
+    }
+
+    restoreBackup(identifier: string): Promise<WorkerReplies['restore-backup']> {
+        return this.request<WorkerReplies['restore-backup']>('RestoreBackup', identifier);
+    }
+
+    private request<Reply>(method: string, argument?: string): Promise<Reply> {
         return new Promise((resolve, reject) => {
-            Gio.DBus.session.call('org.gnome.Shell', '/io/github/augvic/ThemeMyGnome', 'io.github.augvic.ThemeMyGnome', 'ApplyAppearance',
-                new GLib.Variant('(s)', [profile]), new GLib.VariantType('(s)'), Gio.DBusCallFlags.NONE, 10 * 60 * 1000, null, (connection, result) => {
+            Gio.DBus.session.call('org.gnome.Shell', '/io/github/augvic/ThemeMyGnome', 'io.github.augvic.ThemeMyGnome', method,
+                argument === undefined ? null : new GLib.Variant('(s)', [argument]), new GLib.VariantType('(s)'), Gio.DBusCallFlags.NONE, 10 * 60 * 1000, null, (connection, result) => {
                     try {
                         const [report] = connection!.call_finish(result).deepUnpack() as [string];
-                        resolve(JSON.parse(report) as ApplyReply);
+                        resolve(JSON.parse(report) as Reply);
                     } catch (error) {
                         reject(error instanceof Error && error.message.includes('UnknownMethod')
                             ? new Error(_('Theme My GNOME is not running in GNOME Shell. Log out and back in after installing it.'))

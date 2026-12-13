@@ -99,7 +99,7 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         new backends.Applications(gsettings, ownExtensionSettings),
         new backends.TopBar(ownExtensionSettings),
         new backends.GnomeSettings(gsettings, fonts, math),
-        new backends.GnomeShellTheme(configuration, `${directory}/backends/gnome_shell_theme/overview.css.in`, `${directory}/backends/gnome_shell_theme/shell.css.in`, math, files, shellStyles),
+        new backends.GnomeShellTheme(configuration, `${directory}/backends/gnome_shell_theme/overview.css.in`, `${directory}/backends/gnome_shell_theme/shell.css.in`, math, files, shellStyles, preferences),
         new backends.Gtk2(configuration, gtkThemes, fonts, files),
         new backends.Gtk3(configuration, ini, block, fonts, accents, schemeBuilder),
         new backends.Gtk4(configuration, gtkThemes, ini, block, fonts, accents, schemeBuilder, files),

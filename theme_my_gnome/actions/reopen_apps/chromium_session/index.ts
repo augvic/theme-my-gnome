@@ -1,6 +1,18 @@
 /** Chromium restores normal windows on request and reloads unpacked themes passed on startup. */
 export class ChromiumSession {
-    constructor(readonly themeDirectory: string) {}
+    constructor(readonly themeDirectory: string, private readonly hasTheme: () => boolean = () => true) {}
+
+    /** The backup can remove the launcher and theme while Chromium is stopped. */
+    forLaunch(command: readonly string[]): readonly string[] {
+        if (this.hasTheme())
+            return command;
+        return command.flatMap(argument => {
+            if (!argument.startsWith('--load-extension='))
+                return [argument];
+            const paths = argument.slice('--load-extension='.length).split(',').filter(path => path !== this.themeDirectory);
+            return paths.length > 0 ? [`--load-extension=${paths.join(',')}`] : [];
+        });
+    }
 
     isChromium(executable: string): boolean {
         const path = executable.replace(/ \(deleted\)$/, '');
@@ -13,7 +25,9 @@ export class ChromiumSession {
     command(desktopCommand: readonly string[], runningCommand: readonly string[]): string[] {
         const command: string[] = [];
         const extensionPaths: string[] = [];
-        for (let i = 0; i < desktopCommand.length; i++) {
+        const launcher = `${this.themeDirectory.slice(0, this.themeDirectory.lastIndexOf('/'))}/chromium-theme-launch.sh`;
+        const first = desktopCommand[0] === '/bin/sh' && desktopCommand[1] === launcher ? 2 : 0;
+        for (let i = first; i < desktopCommand.length; i++) {
             const argument = desktopCommand[i]!;
             if (argument.startsWith('--load-extension='))
                 extensionPaths.push(...argument.slice('--load-extension='.length).split(',').filter(Boolean));

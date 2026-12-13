@@ -306,8 +306,8 @@ msgid "Backups"
 msgstr "Cópias de segurança"
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:15
-msgid "One is taken before each apply; the newest fifteen are kept, and the original always."
-msgstr "É feita uma antes de cada aplicação; guardam-se as quinze mais recentes, e a original sempre."
+msgid "The 15 newest automatic backups are kept. Manual backups and the original are kept until you delete them."
+msgstr "São mantidas as 15 cópias de segurança automáticas mais recentes. As cópias manuais e a original são guardadas até as eliminar."
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:16
 msgid "Back up now"
@@ -331,8 +331,8 @@ msgid "Restore this backup?"
 msgstr "Repor esta cópia de segurança?"
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:29
-msgid "Every file and setting it kept is put back. Apps may need to start again to show it."
-msgstr "Todos os ficheiros e definições que guardou são repostos. As aplicações podem ter de voltar a arrancar para o mostrar."
+msgid "The desktop will fade out while the saved settings are restored. Apps that need to restart will reopen. Save any unsaved work before continuing."
+msgstr "O ecrã escurece enquanto as definições guardadas são restauradas. As aplicações que precisarem de reiniciar serão reabertas. Guarde o seu trabalho antes de continuar."
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:30
 #: theme_my_gnome/ui/reopen_prompt/index.ts:70
@@ -958,3 +958,18 @@ msgstr "Estas aplicações abertas só mostram o novo aspeto quando voltam a arr
 #: theme_my_gnome/ui/reopen_prompt/index.ts:55
 msgid "They are closed at once, so save any unsaved work in them first. Apps that do not restore what they showed open on their start page."
 msgstr "São fechadas de imediato, por isso guarde antes o trabalho por guardar. As aplicações que não repõem o que mostravam abrem na página inicial."
+
+msgid "Backup restored with problems"
+msgstr "Cópia de segurança restaurada com problemas"
+
+msgid "Delete this backup?"
+msgstr "Eliminar esta cópia de segurança?"
+
+msgid "Could not back up the ChatGPT theme"
+msgstr "Não foi possível guardar uma cópia do tema do ChatGPT"
+
+msgid "This backup did not record the login screen appearance."
+msgstr "Esta cópia de segurança não registou a aparência do ecrã de início de sessão."
+
+msgid "The login screen could not be restored to the saved appearance."
+msgstr "Não foi possível restaurar a aparência guardada do ecrã de início de sessão."

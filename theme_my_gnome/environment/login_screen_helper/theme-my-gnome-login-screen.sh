@@ -18,7 +18,7 @@
 # files are adopted or removed, so neither its permission nor its changes to the login screen are left behind.
 set -eu
 umask 022
-HELPER_VERSION=5
+HELPER_VERSION=6
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 NL='
@@ -176,7 +176,7 @@ login_css() {
 $GDM_COLORS
 GDM_COLORS_END
     shade=st-lighten
-    [ "$SCHEME" != light ] || shade=st-darken
+    [ "${THEME_SCHEME:-$SCHEME}" != light ] || shade=st-darken
     sed -e "s/@BG_RGB@/$(hex_rgb "$bg")/g" -e "s/@SURFACE_RGB@/$(hex_rgb "$surface")/g" -e "s/@INK_RGB@/$(hex_rgb "$ink")/g" \
         -e "s/@BG@/$bg/g" -e "s/@SURFACE@/$surface/g" -e "s/@ENTRY_HOVER@/$entry_hover/g" -e "s/@ENTRY@/$entry/g" \
         -e "s/@INK@/$ink/g" -e "s/@DIM@/$dim/g" -e "s/@SHADE@/$shade/g" <<'THEME_MY_GNOME_LOGIN_CSS'
@@ -441,8 +441,13 @@ exact_accent() {
 }
 
 apply_gdm_theme() {
-    [ -n "$GDM_COLORS" ] && [ -f "$THEME_RESOURCE" ] || return 0
+    [ -n "$GDM_COLORS" ] || return 0
+    if [ ! -f "$THEME_RESOURCE" ]; then
+        [ "$command" = apply ] || fail "GNOME Shell's theme is missing"
+        return 0
+    fi
     if ! command -v glib-compile-resources >/dev/null || ! python3 -c 'from gi.repository import Gio' 2>/dev/null; then
+        [ "$command" = apply ] || fail "glib-compile-resources and PyGObject are needed to restore the login screen's colors"
         printf 'theme-my-gnome-login-screen: the login screen keeps its colors: glib-compile-resources or PyGObject is missing\n' >&2
         return 0
     fi
@@ -516,7 +521,12 @@ THEME_MY_GNOME_EXTRACT
             rm -rf "$work"
             fail "cannot give the login screen its accent color"
         fi
-        { cat "$sheet.clean"; printf '\n%s\n' "$LOGIN_MARKER"; { cat "$work/widgets.css"; printf '\n'; cat "$work/accent.css"; login_css; } | exact_accent; } >"$sheet"
+        {
+            cat "$sheet.clean"
+            printf '\n%s\n' "$LOGIN_MARKER"
+            { cat "$work/widgets.css"; printf '\n'; cat "$work/accent.css"; login_css; } | exact_accent
+            printf '/* theme-my-gnome palette: %s %s %s %s */\n' "$GDM_COLORS" "$ACCENT" "$ACCENT_FOREGROUND" "${THEME_SCHEME:-${SCHEME:-dark}}"
+        } >"$sheet"
         rm -f "$sheet.clean"
     done
     if ! glib-compile-resources --sourcedir="$work/theme" --target="$work/theme.gresource" "$work/theme/theme.gresource.xml"; then
@@ -531,7 +541,34 @@ THEME_MY_GNOME_EXTRACT
     rm -rf "$work"
 }
 
+restore_original_theme() {
+    [ -f "$THEME_RESOURCE" ] || return 0
+    current="$(sha256sum "$THEME_RESOURCE" | cut -d' ' -f1)"
+    for stamp in "$THEME_STAMP" "$LEGACY_THEME_STAMP"; do
+        [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$current" ] || continue
+        original="$THEME_BACKUP"
+        [ -f "$original" ] || original="$LEGACY_THEME_BACKUP"
+        [ -f "$original" ] || fail "GNOME Shell's original theme is missing"
+        cp -f "$original" "$THEME_RESOURCE.theme-my-gnome-new"
+        mv -f "$THEME_RESOURCE.theme-my-gnome-new" "$THEME_RESOURCE"
+        rm -f "$THEME_STAMP" "$LEGACY_THEME_STAMP"
+        return 0
+    done
+}
+
 apply_gdm() {
+    if [ "$command" = restore ]; then
+        if [ -n "$GDM_COLORS" ]; then
+            apply_gdm_theme
+        else
+            restore_original_theme
+        fi
+        if [ -z "$GNOME_ACCENT$SCHEME$CURSOR$ICONS$FONT" ]; then
+            rm -f "$ROOT/etc/dconf/db/gdm.d/90-theme-my-gnome" "$ROOT/etc/dconf/db/gdm.d/90-chameleon"
+            if is_root; then dconf update; fi
+            return 0
+        fi
+    fi
     profile="$ROOT/etc/dconf/profile/gdm"
     source="$profile"
     [ -f "$source" ] || source="$ROOT/usr/share/dconf/profile/gdm"
@@ -543,8 +580,12 @@ apply_gdm() {
             write_file "$profile"
     fi
     {
-        printf "[org/gnome/desktop/interface]\naccent-color='%s'\n" "$GNOME_ACCENT"
-        [ -z "$SCHEME" ] || printf "color-scheme='prefer-%s'\n" "$SCHEME"
+        printf '[org/gnome/desktop/interface]\n'
+        [ -z "$GNOME_ACCENT" ] || printf "accent-color='%s'\n" "$GNOME_ACCENT"
+        case "$SCHEME" in
+            light|dark) printf "color-scheme='prefer-%s'\n" "$SCHEME" ;;
+            default) printf "color-scheme='default'\n" ;;
+        esac
         [ -z "$CURSOR" ] || printf "cursor-theme='%s'\ncursor-size=%s\n" "$CURSOR" "$CURSOR_SIZE"
         [ -z "$ICONS" ] || printf "icon-theme='%s'\n" "$ICONS"
         [ -z "$FONT" ] || printf "font-name='%s'\n" "$(escape_backslashes "$FONT" | sed "s/'/\\\\'/g")"
@@ -553,7 +594,7 @@ apply_gdm() {
     if is_root; then
         dconf update
     fi
-    apply_gdm_theme
+    if [ "$command" = apply ]; then apply_gdm_theme; fi
 }
 
 uninstall() {
@@ -571,11 +612,11 @@ case "$command" in
         uninstall
         exit 0
         ;;
-    apply) ;;
-    *) fail "usage: theme-my-gnome-login-screen version|apply|uninstall" ;;
+    apply|restore) ;;
+    *) fail "usage: theme-my-gnome-login-screen version|apply|restore|uninstall" ;;
 esac
 
-MANAGER="" ACCENT="" ACCENT_FOREGROUND="" GNOME_ACCENT="" CURSOR="" CURSOR_SIZE=24 SCHEME="" GDM_COLORS=""
+MANAGER="" ACCENT="" ACCENT_FOREGROUND="" GNOME_ACCENT="" CURSOR="" CURSOR_SIZE=24 SCHEME="" THEME_SCHEME="" GDM_COLORS=""
 ICONS="" FONT="" COPIES="" FONT_COPIES=""
 while [ $# -gt 0 ]; do
     option="$1"
@@ -587,19 +628,27 @@ while [ $# -gt 0 ]; do
         --accent) matches "$value" "$COLOR_PATTERN" && ACCENT="$value" ;;
         --accent-foreground) matches "$value" "$COLOR_PATTERN" && ACCENT_FOREGROUND="$value" ;;
         --gnome-accent) matches "$value" "$GNOME_ACCENTS" && GNOME_ACCENT="$value" ;;
-        --color-scheme) matches "$value" 'light|dark' && SCHEME="$value" ;;
+        --color-scheme)
+            if [ "$command" = restore ] && [ "$value" = default ]; then SCHEME="$value"
+            else matches "$value" 'light|dark' && SCHEME="$value"; fi ;;
+        --theme-color-scheme) [ "$command" = restore ] && matches "$value" 'light|dark' && THEME_SCHEME="$value" ;;
         --gdm-colors) matches "$value" "$COLOR_PATTERN(,$COLOR_PATTERN){5}" && GDM_COLORS="$value" ;;
         --cursor-theme) matches "$value" "$NAME_PATTERN" && CURSOR="$value" ;;
         --cursor-size) matches "$value" '[0-9]{1,3}' && [ "$value" -ge 8 ] && [ "$value" -le 256 ] && CURSOR_SIZE="$value" ;;
         --icon-theme) matches "$value" "$NAME_PATTERN" && ICONS="$value" ;;
         --font-name) matches "$value" '[^[:cntrl:]]{1,256}' && FONT="$value" ;;
-        --copy-icon-theme|--copy-cursor-theme) matches "$value" '/[^[:cntrl:]]*' && COPIES="$COPIES$value$NL" ;;
-        --copy-font) matches "$value" '/[^[:cntrl:]]*\.[tToO][tT][fFcC]' && FONT_COPIES="$FONT_COPIES$value$NL" ;;
+        --copy-icon-theme|--copy-cursor-theme) [ "$command" = apply ] && matches "$value" '/[^[:cntrl:]]*' && COPIES="$COPIES$value$NL" ;;
+        --copy-font) [ "$command" = apply ] && matches "$value" '/[^[:cntrl:]]*\.[tToO][tT][fFcC]' && FONT_COPIES="$FONT_COPIES$value$NL" ;;
         *) fail "unknown option $option" ;;
     esac || fail "invalid value for $option"
 done
 [ -n "$MANAGER" ] || fail "--manager is required"
-[ -n "$ACCENT" ] && [ -n "$ACCENT_FOREGROUND" ] && [ -n "$GNOME_ACCENT" ] || fail "--accent, --accent-foreground and --gnome-accent are required"
+if [ "$command" = apply ] || [ -n "$GDM_COLORS" ]; then
+    [ -n "$ACCENT" ] && [ -n "$ACCENT_FOREGROUND" ] || fail "--accent and --accent-foreground are required"
+fi
+if [ "$command" = apply ]; then
+    [ -n "$GNOME_ACCENT" ] || fail "--gnome-accent is required"
+fi
 
 printf '%s' "$COPIES" | while IFS= read -r folder; do
     copy_icon_theme "$folder"

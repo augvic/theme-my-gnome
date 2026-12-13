@@ -8,6 +8,11 @@ const OBJECT_PATH = '/io/github/augvic/ThemeMyGnome';
 const INTERFACE = `<node>
   <interface name="io.github.augvic.ThemeMyGnome">
     <method name="ApplyProfile"><arg type="s" direction="in" name="path"/></method>
+    <method name="CreateBackup"><arg type="s" direction="out" name="report"/></method>
+    <method name="RestoreBackup">
+      <arg type="s" direction="in" name="identifier"/>
+      <arg type="s" direction="out" name="report"/>
+    </method>
     <method name="ApplyAppearance">
       <arg type="s" direction="in" name="profile"/>
       <arg type="s" direction="out" name="report"/>
@@ -28,6 +33,22 @@ export class DBusService {
         this.exported = Gio.DBusExportedObject.wrapJSObject(INTERFACE, {
             ApplyProfile: (path: string) => {
                 this.switcher.switchTo(path).catch(error => this.logger.error(`Could not switch to ${path}`, error));
+            },
+            CreateBackupAsync: (_parameters: [], invocation: Gio.DBusMethodInvocation) => {
+                this.switcher.createBackup().then(reply => {
+                    invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(reply)]));
+                }).catch(error => {
+                    this.logger.error('Could not create the backup', error);
+                    invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', error instanceof Error ? error.message : String(error));
+                });
+            },
+            RestoreBackupAsync: ([identifier]: [string], invocation: Gio.DBusMethodInvocation) => {
+                this.switcher.restoreBackup(identifier).then(reply => {
+                    invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(reply)]));
+                }).catch(error => {
+                    this.logger.error('Could not restore the backup', error);
+                    invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', error instanceof Error ? error.message : String(error));
+                });
             },
             // The report as JSON: the targets' outcomes, or {"cancelled": true} when the user cancelled.
             ApplyAppearanceAsync: ([profile]: [string], invocation: Gio.DBusMethodInvocation) => {

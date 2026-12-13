@@ -53,6 +53,7 @@ export class GnomeShellTheme implements Backend {
         private readonly colorMath: ColorMath,
         private readonly fileSystem: FileSystem,
         private readonly shellStyles: ShellStyles,
+        private readonly blur?: { shellBlur(): string; setShellBlur(value: string): void },
     ) {
         this.directory = configuration.join(configuration.applicationData, 'shell');
     }
@@ -62,15 +63,23 @@ export class GnomeShellTheme implements Backend {
     }
 
     managedFiles(): string[] {
-        return [];
+        const stylesheet = this.shellStyles.current();
+        return stylesheet ? [stylesheet] : [];
     }
 
     snapshotSettings(): Record<string, string> {
-        return {};
+        return { stylesheet: this.shellStyles.current(), blur: this.blur?.shellBlur() ?? '' };
     }
 
-    restoreSettings(): void {
-        this.shellStyles.clear();
+    restoreSettings(values: Readonly<Record<string, string>>): void {
+        const stylesheet = values['stylesheet'] ?? '';
+        if (stylesheet && !this.fileSystem.isFile(stylesheet))
+            throw new Error(`Missing Shell stylesheet: ${stylesheet}`);
+        if (stylesheet)
+            this.shellStyles.load(stylesheet);
+        else
+            this.shellStyles.clear();
+        this.blur?.setShellBlur(values['blur'] ?? '');
     }
 
     apply(appearance: Appearance, toolkits: ToolkitChoices): void {
