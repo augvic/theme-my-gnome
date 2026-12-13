@@ -119,6 +119,7 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         new backends.Chromium(configuration, math, schemeBuilder, files),
         new backends.Obs(configuration, ini, math, schemeBuilder, files),
         new backends.VsCode(configuration, files, new environment.JsoncEditor(), math, schemeBuilder),
+        new backends.Obsidian(configuration, files, new environment.JsoncEditor(), new environment.ManagedBlock(files, 'theme-my-gnome', []), math, schemeBuilder),
         new backends.TileMyGnome(tileSettings, gradient),
         loginScreen,
     ];

@@ -474,6 +474,69 @@ const moreTargets = [
 }
 files.removeTree(moreScratch);
 
+// ── Obsidian ─────────────────────────────────────────────────────────────
+{
+    const home = GLib.dir_make_tmp('theme-my-gnome-obsidian-XXXXXX');
+    const config = new Configuration({ HOME: home });
+    const nativeRegistry = `${home}/.config/obsidian/obsidian.json`;
+    const flatpakRegistry = `${home}/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json`;
+    const firstVault = `${home}/Vault one`;
+    const secondVault = `${home}/Other vault`;
+    const first = `${firstVault}/.obsidian`;
+    const second = `${secondVault}/.obsidian-work`;
+    files.writeText(`${first}/appearance.json`, '{\n  "theme": "obsidian",\n  "cssTheme": "My Theme",\n  "enabledCssSnippets": ["my-snippet"],\n  "other": true\n}\n');
+    files.writeText(`${first}/snippets/theme-my-gnome.css`, '/* My own rule */\n.my-rule { color: red; }\n');
+    files.writeText(`${second}/appearance.json`, '{ "enabledCssSnippets": ["other"], "showRibbon": false }');
+    files.writeText(nativeRegistry, JSON.stringify({ vaults: { first: { path: firstVault }, missing: { path: `${home}/missing` }, invalid: { path: 'relative' } } }));
+    files.writeText(flatpakRegistry, JSON.stringify({ vaults: { same: { path: firstVault }, second: { path: secondVault, configDir: '.obsidian-work' } } }));
+    const jsonc = new JsoncEditor();
+    const obsidian = new backends.Obsidian(config, files, jsonc, new ManagedBlock(files, 'theme-my-gnome', []), math, builder);
+    const appearance = appearances.create();
+    appearance.colors.accent = '#e66100';
+    const palette = new CustomScheme('Ocean', 'ocean', '#385768', '#232332', '#2a4050', '#f0f4f8');
+    const choices = new ToolkitChoices({ ...synchronization.toolkits(appearance), palette });
+    same('obsidian: discovers and deduplicates only existing vault configurations', obsidian.configurations(), [second, first].sort());
+    check('obsidian: backs up only each vault appearance and snippet', obsidian.isAvailable() && obsidian.managedFiles().length === 4);
+    obsidian.apply(appearance, choices);
+    const firstAppearance = JSON.parse(files.readText(`${first}/appearance.json`));
+    const secondAppearance = JSON.parse(files.readText(`${second}/appearance.json`));
+    const snippet = files.readText(`${first}/snippets/theme-my-gnome.css`);
+    check('obsidian: enables the snippet while keeping the selected theme and existing snippets', firstAppearance.theme === 'obsidian'
+        && firstAppearance.cssTheme === 'My Theme' && firstAppearance.other === true
+        && firstAppearance.enabledCssSnippets.includes('my-snippet') && firstAppearance.enabledCssSnippets.includes('theme-my-gnome')
+        && secondAppearance.enabledCssSnippets.includes('other') && secondAppearance.enabledCssSnippets.includes('theme-my-gnome'));
+    check('obsidian: colors both modes and preserves other CSS', snippet.includes('.my-rule { color: red; }')
+        && snippet.includes('.theme-light, .theme-dark {') && snippet.includes('--background-primary: #232332;')
+        && snippet.includes('--background-secondary: #385768;') && snippet.includes('--titlebar-background: #2a4050;')
+        && snippet.includes('--text-normal: #f0f4f8;') && snippet.includes('--interactive-accent: #e66100;'), snippet);
+    const before = files.readText(`${first}/appearance.json`);
+    obsidian.apply(appearance, choices);
+    check('obsidian: repeat apply does not duplicate the snippet or rewrite its appearance', files.readText(`${first}/appearance.json`) === before
+        && files.readText(`${first}/snippets/theme-my-gnome.css`) === snippet);
+    obsidian.apply(appearance, new ToolkitChoices({ ...choices, palette: null }));
+    check('obsidian: removing the scheme removes only managed CSS and leaves other settings intact',
+        files.readText(`${first}/snippets/theme-my-gnome.css`) === '/* My own rule */\n.my-rule { color: red; }\n'
+        && files.readText(`${first}/appearance.json`) === before);
+    files.writeText(`${second}/appearance.json`, '{ invalid json');
+    let failed = false;
+    try { obsidian.apply(appearance, choices); } catch { failed = true; }
+    check('obsidian: reports malformed appearance settings without overwriting them or skipping another vault', failed
+        && files.readText(`${second}/appearance.json`) === '{ invalid json'
+        && files.readText(`${first}/snippets/theme-my-gnome.css`).includes('--text-normal: #f0f4f8;'));
+    const unfinished = '/* My CSS */\n/* >>> theme-my-gnome >>> */\n.my-rule { color: red; }\n';
+    files.writeText(`${second}/appearance.json`, '{"theme":"obsidian"}');
+    files.writeText(`${second}/snippets/theme-my-gnome.css`, unfinished);
+    failed = false;
+    try { obsidian.apply(appearance, choices); } catch { failed = true; }
+    check('obsidian: an incomplete managed block never removes user CSS', failed
+        && files.readText(`${second}/snippets/theme-my-gnome.css`) === unfinished);
+    const invalidArray = jsonc.addToStringArray('{"enabledCssSnippets":42}', 'enabledCssSnippets', 'theme-my-gnome');
+    const comments = jsonc.addToStringArray('{"enabledCssSnippets":[ /* keep */ "other", ]}', 'enabledCssSnippets', 'theme-my-gnome');
+    check('obsidian: snippet list rejects invalid values and preserves comments and existing entries', invalidArray === null
+        && comments.includes('/* keep */') && eq(jsonc.parse(comments).enabledCssSnippets, ['theme-my-gnome', 'other']));
+    files.removeTree(home);
+}
+
 // ── VS Code ──────────────────────────────────────────────────────────────
 {
     const jsonc = new JsoncEditor();

@@ -5,6 +5,29 @@ export class JsoncEditor {
 
     isValid(text: string): boolean { return this.parse(text) !== null; }
 
+    /** Add a string to a top-level array while retaining comments and all existing entries. */
+    addToStringArray(text: string, property: string, value: string): string | null {
+        const source = text.trim() ? text : '{}\n';
+        const root = this.parse(source);
+        if (root === null)
+            return null;
+        const member = this.member(source, property);
+        if (member !== null) {
+            const current = root[property];
+            if (!Array.isArray(current) || !current.every(item => typeof item === 'string'))
+                return null;
+            if (current.includes(value))
+                return source;
+            const position = member.start + 1;
+            const addition = `${JSON.stringify(value)}${current.length > 0 ? ', ' : ''}`;
+            return source.slice(0, position) + addition + source.slice(position);
+        }
+        const newline = source.includes('\r\n') ? '\r\n' : '\n';
+        const opening = this.mask(source).indexOf('{');
+        const entry = `${newline}${this.indentation(source)}${JSON.stringify(property)}: [${JSON.stringify(value)}]${Object.keys(root).length ? ',' : ''}${newline}`;
+        return source.slice(0, opening + 1) + entry + source.slice(opening + 1);
+    }
+
     /** Update an object nested one level below a setting, keeping other members of that setting intact. */
     updateNestedObject(text: string, property: string, nested: string, values: Readonly<Record<string, string>> | null): string | null {
         const source = text.trim() ? text : '{}\n';
