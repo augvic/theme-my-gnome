@@ -39,6 +39,7 @@ schemes, backups and settings.
 | 🔐 | **Login screen** | Gives GDM your color scheme, interface font, icons, cursor and accent, with the administrator password, or once and for all. |
 | 📁 | **Folder colors** | Folders take the accent color in any SVG icon theme, through a small derived theme. |
 | 🦊 | **Firefox** | The scheme and the accent in Firefox's tabs, toolbars, address bar, menus and sidebar, and in its own pages (settings, add-ons, new tab), in every profile, Flatpak and Snap included. In a translucent scheme its header bar, sidebar and menus let the desktop show through; web pages keep their own colors. Firefox is reopened with every window and tab it had, if you allow it. |
+| 🤖 | **ChatGPT Desktop** | The light or dark scheme sets its surface and text colors; the accent follows your desktop. The app reloads to show the new look. |
 | 🖱️ | **Icons and cursors** | One icon theme (its light or dark member follows the scheme) and one cursor for every app, Qt and Flatpak included. |
 | 🔤 | **Fonts** | Interface, document, monospace and title fonts, scaling, smoothing, hinting, and terminal fonts for **kitty**, **foot** and **Ghostty**. |
 | 💬 | **Dialogs** | Whether GNOME or KDE draws file dialogs for apps that ask the desktop for them. |
@@ -80,6 +81,7 @@ GNOME Shell 51, on Wayland or X11, with GDM as the login screen.
 | Portals | `~/.config/xdg-desktop-portal/portals.conf` |
 | Terminals | a marked block in kitty, foot and Ghostty configs |
 | Firefox | a marked block in each profile's `chrome/userChrome.css`, `chrome/userContent.css` and `user.js` |
+| ChatGPT Desktop | its appearance settings, written through the bundled Codex app-server |
 | GNOME Shell | a stylesheet laid over the Shell's own theme, and its blur |
 | Window borders | Tile My GNOME's settings |
 | Login screen | through `theme-my-gnome-login-screen` and `pkexec`: `/etc/dconf/db/gdm.d/90-theme-my-gnome`, GNOME Shell's theme rebuilt in the scheme's colors, user-only icons, cursors and fonts copied where GDM reads them |
