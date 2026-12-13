@@ -116,6 +116,8 @@ export function compose(directory: string, settings: Gio.Settings, logger: Logge
         new backends.Wallpaper(gsettings),
         new backends.AppFonts(configuration, block, fonts),
         new backends.Firefox(configuration, ini, block, math, schemeBuilder, files),
+        new backends.Chromium(configuration, math, schemeBuilder, files),
+        new backends.Obs(configuration, ini, math, schemeBuilder, files),
         new backends.TileMyGnome(tileSettings, gradient),
         loginScreen,
     ];

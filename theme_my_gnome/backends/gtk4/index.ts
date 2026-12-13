@@ -92,10 +92,11 @@ export class Gtk4 implements Backend {
         const rules = toolkits.gtkCustom !== null ? this.customSchemeBuilder.gtk4Rules(toolkits.gtkCustom) : [];
         const variables = [...rules, ...this.accentStylesheet.gtk4Rules(appearance.colors.accent)].filter(rule => rule.startsWith(':root'));
         const dialogs = toolkits.gtkCustom !== null ? this.customSchemeBuilder.gtk4DialogRules(toolkits.gtkCustom) : [];
+        const chromium = toolkits.palette !== null ? this.customSchemeBuilder.chromiumRules(toolkits.palette) : [];
         const style = toolkits.gtkDark ? 'dark' : 'light';
         return [
             `@media (prefers-color-scheme: ${style}) {`,
-            ...[...variables, ...dialogs].map(rule => `  ${rule}`),
+            ...[...variables, ...dialogs, ...chromium].map(rule => `  ${rule}`),
             '}',
         ];
     }

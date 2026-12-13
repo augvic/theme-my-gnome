@@ -7,7 +7,7 @@ import type { AppLauncher } from '../../actions/index.js';
 /** Starts apps as GNOME Shell does from its own menus, each in its own systemd scope. */
 export class ShellLauncher implements AppLauncher {
     open(entry: { desktopFile: string; command: readonly string[] }): void {
-        const app = Shell.AppSystem.get_default().lookup_app(GLib.path_get_basename(entry.desktopFile));
+        const app = entry.desktopFile ? Shell.AppSystem.get_default().lookup_app(GLib.path_get_basename(entry.desktopFile)) : null;
         try {
             if (app !== null)
                 app.launch(0, -1, Shell.AppLaunchGpu.APP_PREF);

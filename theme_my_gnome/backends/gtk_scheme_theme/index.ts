@@ -56,8 +56,8 @@ export class GtkSchemeTheme implements Backend {
         const target = `${this.themes}/${toolkits.gtkSchemeTheme}`;
         const files: Record<string, string> = {
             'index.theme': `[Desktop Entry]\nType=X-GNOME-Metatheme\nName=${toolkits.gtkSchemeTheme}\nComment=${base.name} in the colors of ${toolkits.palette.name}, by Theme My GNOME\n`,
-            'gtk-3.0/gtk.css': this.stylesheet(this.copyBase(`${base.path}/gtk-3.0`, `${target}/gtk-3.0/${BASE}`), this.customSchemeBuilder.gtk3Rules(toolkits.palette), this.accentStylesheet.gtk3Rules(appearance.colors.accent)),
-            'gtk-4.0/gtk.css': this.stylesheet(this.copyBase(`${base.path}/gtk-4.0`, `${target}/gtk-4.0/${BASE}`), this.customSchemeBuilder.gtk4Rules(toolkits.palette), this.accentStylesheet.gtk4Rules(appearance.colors.accent)),
+            'gtk-3.0/gtk.css': this.stylesheet(this.copyBase(`${base.path}/gtk-3.0`, `${target}/gtk-3.0/${BASE}`), [...this.customSchemeBuilder.gtk3Rules(toolkits.palette), ...this.customSchemeBuilder.chromiumRules(toolkits.palette)], this.accentStylesheet.gtk3Rules(appearance.colors.accent)),
+            'gtk-4.0/gtk.css': this.stylesheet(this.copyBase(`${base.path}/gtk-4.0`, `${target}/gtk-4.0/${BASE}`), [...this.customSchemeBuilder.gtk4Rules(toolkits.palette), ...this.customSchemeBuilder.chromiumRules(toolkits.palette)], this.accentStylesheet.gtk4Rules(appearance.colors.accent)),
         };
         for (const [name, text] of Object.entries(files)) {
             const path = `${target}/${name}`;

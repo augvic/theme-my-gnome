@@ -21,6 +21,7 @@ const END_POLL_MILLISECONDS = 20;
 /** Signals and unit changes, which only the real system can do. */
 export interface ProcessControl {
     kill(pids: readonly number[]): void;
+    terminate(pids: readonly number[]): void;
     /** Stops a user service without waiting for it, as `systemctl --user stop --no-block`. */
     stopUnit(unit: string): void;
     /** Starts a user service without waiting for it, as `systemctl --user start --no-block`. */
@@ -75,6 +76,10 @@ export class AppProcesses {
 
     executable(pid: number): string {
         return this.fileSystem.linkTarget(`${this.processes}/${pid}/exe`) ?? '';
+    }
+
+    command(pid: number): string[] {
+        return new TextDecoder().decode(this.fileSystem.readBytes(`${this.processes}/${pid}/cmdline`) ?? new Uint8Array()).split('\0').filter(Boolean);
     }
 
     /** The user's processes running any of these programs. */
@@ -134,6 +139,16 @@ export class AppProcesses {
         for (const unit of services)
             // Restarts counted earlier would keep the service from starting again for minutes.
             this.control.resetFailedUnit(unit);
+    }
+
+    /** Let apps save before restarting; never force an unresponsive app to quit. */
+    async endGracefully(pids: readonly number[]): Promise<void> {
+        if (pids.length === 0)
+            return;
+        this.control.terminate(pids);
+        const deadline = this.clock.now() + 10_000;
+        while (pids.some(pid => this.isRunning(pid)) && this.clock.now() < deadline)
+            await this.clock.sleep(END_POLL_MILLISECONDS);
     }
 
     /** Starts a user service again, without waiting for it. */

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Theme My GNOME\n"
 "Report-Msgid-Bugs-To: https://github.com/augvic/theme-my-gnome/issues\n"
-"POT-Creation-Date: 2026-12-12 01:54-0300\n"
+"POT-Creation-Date: 2026-12-13 01:29-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -138,7 +138,7 @@ msgid "Color schemes on GTK 3 apps, changing their look while they are open"
 msgstr ""
 
 #: theme_my_gnome/preferences_window/add_on_prompt/index.ts:23
-#: theme_my_gnome/ui/reopen_prompt/index.ts:58
+#: theme_my_gnome/ui/reopen_prompt/index.ts:65
 msgid "Don't ask again"
 msgstr ""
 
@@ -151,7 +151,7 @@ msgid "These missing components enable more Theme My GNOME features. Choose what
 msgstr ""
 
 #: theme_my_gnome/preferences_window/add_on_prompt/index.ts:32
-#: theme_my_gnome/ui/reopen_prompt/index.ts:71
+#: theme_my_gnome/ui/reopen_prompt/index.ts:78
 msgid "Not now"
 msgstr ""
 
@@ -338,7 +338,7 @@ msgid "Every file and setting it kept is put back. Apps may need to start again 
 msgstr ""
 
 #: theme_my_gnome/preferences_window/pages/backups_page/index.ts:30
-#: theme_my_gnome/ui/reopen_prompt/index.ts:70
+#: theme_my_gnome/ui/reopen_prompt/index.ts:77
 msgid "Cancel"
 msgstr ""
 
@@ -728,8 +728,8 @@ msgid "That is not a shortcut GNOME understands, such as <Super><Alt>p."
 msgstr ""
 
 #: theme_my_gnome/preferences_window/pages/settings_page/index.ts:74
-#: theme_my_gnome/ui/reopen_prompt/index.ts:50
-#: theme_my_gnome/ui/reopen_prompt/index.ts:72
+#: theme_my_gnome/ui/reopen_prompt/index.ts:52
+#: theme_my_gnome/ui/reopen_prompt/index.ts:79
 msgid "Reopen apps"
 msgstr ""
 
@@ -949,15 +949,23 @@ msgstr ""
 msgid "Save at least two profiles to switch between them."
 msgstr ""
 
-#: theme_my_gnome/ui/profile_switcher/index.ts:239
+#: theme_my_gnome/ui/profile_switcher/index.ts:241
 #, javascript-format
 msgid "Could not read the profile %s."
 msgstr ""
 
-#: theme_my_gnome/ui/reopen_prompt/index.ts:51
+#: theme_my_gnome/ui/reopen_prompt/index.ts:53
 msgid "These open apps show the new look only once they start again. Theme My GNOME can close them and open them again where they were:"
 msgstr ""
 
-#: theme_my_gnome/ui/reopen_prompt/index.ts:55
+#: theme_my_gnome/ui/reopen_prompt/index.ts:57
 msgid "They are closed at once, so save any unsaved work in them first. Apps that do not restore what they showed open on their start page."
+msgstr ""
+
+#: theme_my_gnome/ui/reopen_prompt/index.ts:62
+msgid "Chromium cannot restore private windows or their tabs."
+msgstr ""
+
+#: theme_my_gnome/worker.ts:90
+msgid "Could not save the ChatGPT theme"
 msgstr ""

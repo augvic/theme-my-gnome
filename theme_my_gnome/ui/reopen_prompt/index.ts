@@ -57,6 +57,11 @@ export class ReopenPrompt {
                 text: _('They are closed at once, so save any unsaved work in them first. Apps that do not restore what they showed open on their start page.'),
                 style_class: 'theme-my-gnome-reopen-note',
             }));
+            if (relaunches.some(relaunch => relaunch.command.includes('--restore-last-session')))
+                dialog.contentLayout.add_child(new St.Label({
+                    text: _('Chromium cannot restore private windows or their tabs.'),
+                    style_class: 'theme-my-gnome-reopen-note',
+                }));
             const remember = new CheckBox(_("Don't ask again"));
             dialog.contentLayout.add_child(remember);
             let answered = false;

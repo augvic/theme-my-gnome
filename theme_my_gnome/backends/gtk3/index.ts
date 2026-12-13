@@ -70,6 +70,7 @@ export class Gtk3 implements Backend {
             // colors repeated here would pin open apps to the previous scheme when the theme changes.
             return marker.join('\n');
         const custom = toolkits.gtkCustom !== null ? this.customSchemeBuilder.gtk3Rules(toolkits.gtkCustom) : [];
-        return [...marker, ...custom, ...this.accentStylesheet.gtk3Rules(appearance.colors.accent)].join('\n');
+        const chromium = toolkits.palette !== null ? this.customSchemeBuilder.chromiumRules(toolkits.palette) : [];
+        return [...marker, ...custom, ...chromium, ...this.accentStylesheet.gtk3Rules(appearance.colors.accent)].join('\n');
     }
 }

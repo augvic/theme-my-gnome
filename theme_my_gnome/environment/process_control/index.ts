@@ -7,6 +7,16 @@ const SYSTEMD = ['org.freedesktop.systemd1', '/org/freedesktop/systemd1', 'org.f
 
 /** Kills with `kill`, and talks to the user's systemd directly; nothing is waited on. */
 export class SystemProcessControl implements ProcessControl {
+    terminate(pids: readonly number[]): void {
+        if (pids.length === 0)
+            return;
+        try {
+            Gio.Subprocess.new(['kill', '-TERM', '--', ...pids.map(String)], Gio.SubprocessFlags.STDERR_SILENCE);
+        } catch {
+            // Reopening waits for any process that could not be ended.
+        }
+    }
+
     kill(pids: readonly number[]): void {
         if (pids.length === 0)
             return;

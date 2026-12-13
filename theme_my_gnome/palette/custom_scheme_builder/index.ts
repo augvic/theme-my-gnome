@@ -97,6 +97,20 @@ export class CustomSchemeBuilder {
         return Object.entries(this.glass(colors, scheme)).map(([name, value]) => `@define-color ${name} ${value};`);
     }
 
+    /** Chromium samples synthetic GTK widgets marked .chromium to color its own interface. */
+    chromiumRules(scheme: CustomScheme): string[] {
+        const headerText = this.headerText(scheme);
+        return [
+            `window.background.chromium { background-image: none; background-color: ${scheme.header}; color: ${headerText}; } /* chromium */`,
+            `#headerbar.chromium { background-image: none; background-color: ${scheme.header}; color: ${headerText}; } /* chromium */`,
+            `#headerbar.chromium:backdrop { background-image: none; background-color: ${scheme.background}; } /* chromium */`,
+            `label.chromium { color: ${headerText}; } /* chromium */`,
+            `entry.chromium { background-image: none; background-color: ${scheme.surface}; color: ${scheme.text}; } /* chromium */`,
+            `menu.chromium, popover.chromium { background-image: none; background-color: ${scheme.surface}; color: ${scheme.text}; } /* chromium */`,
+            `menu.chromium label.chromium, popover.chromium label.chromium { color: ${scheme.text}; } /* chromium */`,
+        ];
+    }
+
     libadwaitaColors(scheme: CustomScheme): Record<string, string> {
         const headerText = this.headerText(scheme);
         return {

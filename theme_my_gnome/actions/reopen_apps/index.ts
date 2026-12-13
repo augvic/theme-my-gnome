@@ -3,6 +3,7 @@ import type { AppProcesses, Clock, FileSystem } from '../../environment/index.js
 import type { AppProcess, AppRelaunch, DesktopEntry, OpenWindow } from '../../models/index.js';
 import { EXTENSION_PREFERENCES_APP, isExtensionPreferencesApp } from '../../models/open_window/index.js';
 import type { FirefoxSession } from './firefox_session/index.js';
+import type { ChromiumSession } from './chromium_session/index.js';
 
 /**
  * Apps that only show a new look when they start again: libadwaita and GTK 4 apps read the scheme once, and Qt apps
@@ -61,8 +62,8 @@ export interface AppLauncher {
  * with windows open where their windows were, and apps running in the background (GNOME Software, apps in the tray)
  * the way they were started, so none keeps the old look until the next login.
  *
- * Apps are killed rather than asked to close: asking takes seconds for some apps (saving a session, ending helpers)
- * and brings them back after the screen is shown again, so the user is told up front that unsaved work is lost.
+ * Most apps are killed rather than asked to close, so the user is told up front that unsaved work is lost. Chromium
+ * and OBS are asked to terminate and given time to save their state; they are never killed if they do not exit.
  * Terminals end what runs in them: one is ended only while it runs nothing but its shells, waiting for a command
  * (bash saves its history as it ends), and never when a command, a remote session or a program runs in one.
  */
@@ -76,6 +77,7 @@ export class ReopenApps {
         private readonly fileSystem: FileSystem,
         private readonly autostart: readonly string[],
         private readonly firefox: FirefoxSession | null = null,
+        private readonly chromium: ChromiumSession | null = null,
     ) {}
 
     captureLayout(): WindowLayout {
@@ -88,6 +90,7 @@ export class ReopenApps {
         for (const window of windows)
             grouped.set(window.app, [...(grouped.get(window.app) ?? []), window]);
         const relaunches: AppRelaunch[] = [];
+        const chromiumHandled = new Set<number>();
         const shown = new Set<string>();
         const kept = new Set(includePreferences ? [] : [...this.appProcesses.running(), ...windows].filter(entry => isExtensionPreferencesApp(entry.app)).map(entry => entry.pid));
         for (const [app, appWindows] of grouped) {
@@ -118,6 +121,18 @@ export class ReopenApps {
                 continue;
             if (this.isTerminal(entry) && (pids.length === 0 || !pids.every(pid => this.isIdleTerminal(pid))))
                 continue;
+            if (pids.some(pid => this.isChromium(pid)) && this.chromium !== null) {
+                const chromiumPids = pids.filter(pid => this.isChromium(pid));
+                for (const pid of chromiumPids) {
+                    if (chromiumHandled.has(pid))
+                        continue;
+                    chromiumHandled.add(pid);
+                    const browserWindows = windows.filter(window => window.pid === pid);
+                    const browserEntry = this.desktopEntries.find('chromium.desktop') ?? this.desktopEntries.find('chromium-browser.desktop') ?? entry;
+                    relaunches.push({ app, name: browserEntry.name, desktopFile: '', command: this.chromium.command(browserEntry.command, this.appProcesses.command(pid)), windows: browserWindows, pids: [pid], background: false });
+                }
+                continue;
+            }
             relaunches.push({ app, name: entry.name, desktopFile: entry.path, command: entry.command, windows: appWindows, pids, background: false });
         }
         const chatgpt = this.chatGptCandidates(windows);
@@ -160,7 +175,7 @@ export class ReopenApps {
                 continue;
             if (processes.some(process => this.isChatGpt(process.pid)))
                 continue;
-            const restarting = processes.filter(process => this.isChatGpt(process.pid) || this.needsRestart(process.pid));
+            const restarting = processes.filter(process => !this.isChromium(process.pid) && (this.isChatGpt(process.pid) || this.needsRestart(process.pid)));
             if (restarting.length === 0)
                 continue;
             const main = restarting[0]!;
@@ -265,7 +280,7 @@ export class ReopenApps {
         if (restarting.length === 0)
             return operation();
         const ended = new Set(restarting.flatMap(relaunch => relaunch.pids));
-        const executables = new Set([...ended].map(pid => this.appProcesses.executable(pid)).filter(executable => executable && !this.isInterpreter(executable)));
+        const executables = new Set([...ended].filter(pid => !this.isChromium(pid) && !this.isObs(pid)).map(pid => this.appProcesses.executable(pid)).filter(executable => executable && !this.isInterpreter(executable)));
         const firefoxProfiles = this.firefox !== null && [...ended].some(pid => this.isFirefox(pid)) ? this.firefox.open() : [];
         await this.close(restarting);
         this.firefox?.resumeOnce(firefoxProfiles);
@@ -285,7 +300,9 @@ export class ReopenApps {
         if (unknown.length > 0)
             // A window whose process the desktop does not know can only be closed, as its close button would.
             this.openWindows.close(unknown);
-        await this.appProcesses.end(relaunches.flatMap(relaunch => relaunch.pids));
+        const pids = relaunches.flatMap(relaunch => relaunch.pids);
+        await Promise.all([this.appProcesses.end(pids.filter(pid => !this.isChromium(pid) && !this.isObs(pid))),
+            this.appProcesses.endGracefully(pids.filter(pid => this.isChromium(pid) || this.isObs(pid)))]);
     }
 
     /** Programs that run many unrelated things (scripts, sandboxes): a new process of one is not the same app. */
@@ -371,11 +388,20 @@ export class ReopenApps {
 
     needsRestart(pid: number): boolean {
         const maps = pid > 0 ? this.appProcesses.libraries(pid) : '';
-        return RESTART_LIBRARIES.some(library => maps.includes(library)) || this.isFirefox(pid);
+        return RESTART_LIBRARIES.some(library => maps.includes(library)) || this.isFirefox(pid) || this.isChromium(pid);
     }
 
     isFirefox(pid: number): boolean {
         return pid > 0 && this.firefox !== null && this.firefox.isFirefox(this.appProcesses.executable(pid));
+    }
+
+    isChromium(pid: number): boolean {
+        return pid > 0 && this.chromium !== null && this.chromium.isChromium(this.appProcesses.executable(pid));
+    }
+
+    /** OBS must save its state and clear its crash marker before it is started again. */
+    isObs(pid: number): boolean {
+        return pid > 0 && /(?:^|\/)obs(?: \(deleted\))?$/.test(this.appProcesses.executable(pid));
     }
 
     /** The packaged Electron executable, including instances started outside a named desktop scope. */
@@ -389,3 +415,4 @@ export class ReopenApps {
 }
 
 export { FirefoxSession } from './firefox_session/index.js';
+export { ChromiumSession } from './chromium_session/index.js';

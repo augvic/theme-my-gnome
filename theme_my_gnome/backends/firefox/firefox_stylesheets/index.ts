@@ -29,6 +29,8 @@ export class FirefoxStylesheets {
             // The toolbars are drawn over the tab strip's background, which already holds the header bar's color.
             '--toolbar-background-color': 'transparent',
             '--toolbar-text-color': headerText,
+            // Firefox otherwise chooses its own icon color; currentColor also follows disabled and panel text.
+            '--toolbarbutton-icon-fill': 'currentColor',
             '--tab-background-color-selected': glass(math.mix(scheme.header, headerText, 0.12)),
             '--tab-text-color-selected': headerText,
             '--tab-background-color-hover': glass(math.mix(scheme.header, headerText, 0.07)),

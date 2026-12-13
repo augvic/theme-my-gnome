@@ -1,6 +1,7 @@
 // Dev-level checks of the shell-independent components, run with: make test
 import System from 'system';
 import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 
 const project = System.programPath.replace(/\/tests\/run\.js$/, '');
@@ -151,6 +152,7 @@ const relative = path => (path && path.startsWith(`${system}/`) ? path.slice(sys
 const entry = theme => [theme.name, relative(theme.path), [...theme.capabilities].sort()];
 // These generated rules are Theme My GNOME features added after the frozen Chameleon parity fixtures.
 const historicalGtk = text => text
+    .replace(/^.*\/\* chromium \*\/\n/gm, '')
     .replace(/^[ \t]*@define-color (?:accent_color|accent_bg_color|accent_fg_color|theme_selected_bg_color) #[0-9a-f]{6};\n/gm, '')
     .replace(/^[ \t]*:root \{ --accent-color: #[0-9a-f]{6}; --accent-bg-color: #[0-9a-f]{6}; --accent-fg-color: #[0-9a-f]{6}; \}\n/gm, '');
 const configuration = new Configuration({ HOME: `${system}/home`, XDG_DATA_DIRS: `${system}/usr-share`, XDG_CURRENT_DESKTOP: 'GNOME' });
@@ -277,6 +279,8 @@ for (const round of parity.targets_gnome_gtk) {
     const rawWritten = Object.fromEntries(Object.entries(everything).filter(([name]) => !copies.includes(name)));
     const written = Object.fromEntries(Object.entries(rawWritten).map(([name, text]) => [name, historicalGtk(text)]));
     const generatedStyles = Object.values(rawWritten).join('\n');
+    if (choices.palette !== null)
+        check(`${round.scheme}: Chromium samples the scheme's header and surface`, builder.chromiumRules(choices.palette).every(rule => generatedStyles.includes(rule)));
     check(`${round.scheme}: GTK3 applies the selected accent`, accents.gtk3Rules(appearance.colors.accent).every(rule => generatedStyles.includes(rule)));
     check(`${round.scheme}: GTK4 applies the selected accent`, accents.gtk4Rules(appearance.colors.accent).filter(rule => rule.startsWith(':root')).every(rule => generatedStyles.includes(rule)));
     for (const name of new Set([...Object.keys(written), ...Object.keys(round.files)]))
@@ -469,6 +473,39 @@ const moreTargets = [
 }
 files.removeTree(moreScratch);
 
+// ── OBS Studio ───────────────────────────────────────────────────────────
+{
+    const home = GLib.dir_make_tmp('theme-my-gnome-obs-XXXXXX');
+    const config = new Configuration({ HOME: home });
+    const native = `${home}/.config/obs-studio`;
+    const flatpak = `${home}/.var/app/com.obsproject.Studio/config/obs-studio`;
+    files.writeText(`${native}/user.ini`, '[Appearance]\nFontScale=11\nTheme=previous\n\n[Basic]\nProfile=Studio\n');
+    files.writeText(`${flatpak}/user.ini`, '[Appearance]\nTheme=flatpak-old\n');
+    let open = false;
+    const obs = new backends.Obs(config, ini, math, builder, files, () => open);
+    const appearance = appearances.create();
+    appearance.colors.accent = '#e66100';
+    const palette = new CustomScheme('Ocean', 'ocean', '#385768', '#232332', '#2a4050', '#f0f4f8');
+    const choices = new ToolkitChoices({ ...synchronization.toolkits(appearance), palette, qtDark: true });
+    obs.apply(appearance, choices);
+    const theme = files.readText(`${native}/themes/ThemeMyGnome.ovt`);
+    check('obs: native and Flatpak variants and appearance settings are backed up', obs.isAvailable() && obs.managedFiles().length === 4);
+    check('obs: Yami variant applies background, surface, text and accent', theme.includes("extends: 'com.obsproject.Yami';")
+        && theme.includes('--bg_window: #385768;') && theme.includes('--bg_base: #232332;')
+        && theme.includes('--text: #f0f4f8;') && theme.includes('--primary: #e66100;')
+        && theme.includes('QMenuBar, QDockWidget::title { background-color: #2a4050; color: #f0f4f8; }'), theme);
+    check('obs: selects the variant and enables live reload without changing the profile',
+        ini.read(`${native}/user.ini`).Appearance.Theme === 'io.github.augvic.ThemeMyGnome'
+        && ini.read(`${native}/user.ini`).Appearance.AutoReload === 'true' && ini.read(`${native}/user.ini`).Basic.Profile === 'Studio'
+        && ini.read(`${flatpak}/user.ini`).Appearance.Theme === 'io.github.augvic.ThemeMyGnome');
+    const oldSettings = files.readText(`${native}/user.ini`);
+    open = true;
+    obs.apply(appearance, new ToolkitChoices({ ...choices, qtDark: false }));
+    check('obs: an open instance keeps its configuration and receives a light variant', files.readText(`${native}/user.ini`) === oldSettings
+        && files.readText(`${native}/themes/ThemeMyGnome.ovt`).includes("extends: 'com.obsproject.Yami.Light';"));
+    files.removeTree(home);
+}
+
 // ── Firefox ──────────────────────────────────────────────────────────────
 {
     const firefoxScratch = GLib.dir_make_tmp('theme-my-gnome-XXXXXX');
@@ -507,6 +544,8 @@ files.removeTree(moreScratch);
     check('firefox: the header bar in the scheme, the toolbars over it', chrome.includes('  --toolbox-background-color: #2a4050 !important;')
         && chrome.includes('  --toolbox-background-color-inactive: #385768 !important;') && chrome.includes('  --toolbar-background-color: transparent !important;')
         && chrome.includes('  --toolbox-text-color: #f0f4f8 !important;'), chrome);
+    check('firefox: native toolbar and bookmark folder icons follow their text color',
+        chrome.includes('  --toolbarbutton-icon-fill: currentColor !important;'), chrome);
     check('firefox: menus and the area behind pages on the surface, the accent everywhere', chrome.includes('  --panel-background-color: #232332 !important;')
         && chrome.includes('  --tabpanel-background-color: #232332 !important;') && chrome.includes('  --color-accent-primary: #e66100 !important;')
         && chrome.includes('  --focus-outline-color: #e66100 !important;') && chrome.includes('  --button-text-color-primary: #ffffff !important;'), chrome);
@@ -523,6 +562,45 @@ files.removeTree(moreScratch);
     firefox.apply(fireAppearance, withPalette(null));
     check('firefox: a scheme without colors gives Firefox its own look back', files.readText(`${own}/chrome/userChrome.css`) === '@import "mine.css";\n#urlbar { font-weight: bold; }\n'
         && files.readText(`${own}/chrome/userContent.css`) === '', files.readText(`${own}/chrome/userChrome.css`));
+    const chromium = new backends.Chromium(firefoxConfiguration, math, builder, files);
+    check('chromium: available only when a profile directory exists', !chromium.isAvailable());
+    files.makeDirectories(`${firefoxScratch}/.config/chromium`);
+    chromium.apply(fireAppearance, oceanChoices);
+    const manifest = JSON.parse(files.readText(chromium.manifest));
+    check('chromium: generated theme uses the scheme for browser controls and the new tab page',
+        chromium.isAvailable() && manifest.manifest_version === 3
+        && eq(manifest.theme.colors.frame, [42, 64, 80]) && eq(manifest.theme.colors.toolbar_button_icon, [240, 244, 248])
+        && eq(manifest.theme.colors.omnibox_background, [35, 35, 50]) && eq(manifest.theme.colors.ntp_background, [56, 87, 104])
+        && eq(manifest.theme.colors.ntp_link, [230, 97, 0]));
+    chromium.apply(fireAppearance, withPalette(glassy));
+    check('chromium: the theme stays solid with a translucent scheme', eq(JSON.parse(files.readText(chromium.manifest)).theme.colors.frame, [42, 64, 80]));
+
+    const launcherHome = `${firefoxScratch}/launcher home`;
+    const launcherConfiguration = new Configuration({ HOME: launcherHome, XDG_DATA_DIRS: `${launcherHome}/system` });
+    const desktop = `${launcherHome}/system/applications/chromium.desktop`;
+    files.writeText(desktop, '[Desktop Entry]\nType=Application\nName=Chromium\nExec=chromium --load-extension=/tmp/desktop %U\n[Desktop Action Incognito]\nExec=chromium --incognito\n[Desktop Action Help]\nExec=xdg-open https://example.org\n');
+    files.writeText(`${launcherHome}/.config/chromium-flags.conf`, '# User flags\n--load-extension=/tmp/configured\n');
+    files.makeDirectories(`${launcherHome}/.config/chromium`);
+    const automatic = new backends.Chromium(launcherConfiguration, math, builder, files);
+    const userDesktop = `${launcherHome}/.local/share/applications/chromium.desktop`;
+    check('chromium: the new launcher is included in backups before creation', automatic.managedFiles().includes(userDesktop));
+    automatic.apply(fireAppearance, oceanChoices);
+    const generatedDesktop = files.readText(userDesktop);
+    const desktopInfo = GioUnix.DesktopAppInfo.new_from_filename(userDesktop);
+    check('chromium: desktop launcher wraps browser commands and keeps other actions and field codes',
+        desktopInfo !== null && generatedDesktop.includes('chromium --load-extension=/tmp/desktop %U')
+        && generatedDesktop.includes('chromium --incognito') && generatedDesktop.includes('Exec=xdg-open https://example.org'));
+    automatic.apply(fireAppearance, oceanChoices);
+    check('chromium: updating the scheme does not wrap the launcher twice', files.readText(userDesktop) === generatedDesktop);
+    const probe = `${launcherHome}/probe.sh`;
+    const argumentsFile = `${launcherHome}/arguments`;
+    files.writeText(probe, `printf '%s\\n' "$@" > '${argumentsFile}'\n`);
+    const launched = Gio.Subprocess.new(['/bin/sh', automatic.launcher.script, '/bin/sh', probe,
+        '--load-extension=/tmp/desktop', '--load-extension', '/tmp/extra', 'https://example.org'], Gio.SubprocessFlags.NONE);
+    launched.wait_check(null);
+    const recorded = files.readText(argumentsFile);
+    check('chromium: launch keeps existing flags and URLs while merging extension paths', recorded.includes('--load-extension=/tmp/desktop\n')
+        && recorded.includes('https://example.org\n') && recorded.includes(`--load-extension=/tmp/configured,${launcherHome}/.local/share/theme-my-gnome/chromium-theme,/tmp/desktop,/tmp/extra\n`), recorded);
     files.removeTree(firefoxScratch);
 }
 
@@ -1221,8 +1299,9 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     }
     /** Kills by taking the process's folder away, unless it is stuck. */
     class FakeControl {
-        constructor(stuck = new Set()) { this.stuck = stuck; this.calls = []; this.killed = []; }
+        constructor(stuck = new Set()) { this.stuck = stuck; this.calls = []; this.killed = []; this.terminated = []; }
         kill(pids) { this.killed.push(...pids); for (const pid of pids) if (!this.stuck.has(pid)) files.removeTree(`${proc}/${pid}`); }
+        terminate(pids) { this.terminated.push(...pids); for (const pid of pids) if (!this.stuck.has(pid)) files.removeTree(`${proc}/${pid}`); }
         stopUnit(unit) { this.calls.push(['stop', unit]); }
         startUnit(unit) { this.calls.push(['start', unit]); }
         resetFailedUnit(unit) { this.calls.push(['reset-failed', unit]); }
@@ -1245,9 +1324,10 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
         }
     }
     class FakeLauncher {
-        constructor(windows) { this.windows = windows; this.opened = []; this.started = []; }
+        constructor(windows) { this.windows = windows; this.opened = []; this.started = []; this.commands = []; }
         open(relaunch) {
             this.opened.push(relaunch.app);
+            this.commands.push([...relaunch.command]);
             for (const saved of relaunch.windows)
                 this.windows.ready.add(saved);
         }
@@ -1255,13 +1335,13 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     }
     const window = (app, pid) => ({ app, pid, x: 10, y: 20, width: 300, height: 200, workspace: 1, maximized: false, fullscreen: false, minimized: false });
     const uid = new Gio.Credentials().get_unix_user();
-    const setup = ({ listed = [], stuck = new Set(), autostart = [], firefox = null } = {}) => {
+    const setup = ({ listed = [], stuck = new Set(), autostart = [], firefox = null, chromium = null } = {}) => {
         const clock = new FakeClock();
         const control = new FakeControl(stuck);
         const windows = new FakeWindows(listed);
         const launcher = new FakeLauncher(windows);
         const processes = new AppProcesses(files, control, clock, uid, -1, proc);
-        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart, firefox) };
+        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart, firefox, chromium) };
     };
 
     processFolder(1, 'libadwaita-1');
@@ -1288,6 +1368,54 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
         const { reopen } = setup({ listed: [window('org.gnome.Console.desktop', 3), window('org.gnome.Ptyxis.desktop', 7)] });
         same('terminals whose shells only wait for a command are reopened',
             reopen.candidates().filter(relaunch => !relaunch.background).map(relaunch => relaunch.app), ['org.gnome.Console.desktop', 'org.gnome.Ptyxis.desktop']);
+    }
+    files.removeTree(proc);
+
+    // OBS must finish its normal shutdown so it does not report a crash at the next start.
+    entryFile('com.obsproject.Studio.desktop', 'Name=OBS Studio\nExec=obs\n');
+    processFolder(70, 'libQt6Widgets', 'app-gnome-com.obsproject.Studio-70.scope', 'obs', '/usr/bin/obs');
+    {
+        const { reopen, control, launcher } = setup({ listed: [window('com.obsproject.Studio.desktop', 70)] });
+        let endedBeforeApply = false;
+        await reopen.around(reopen.candidates(), async () => { endedBeforeApply = !files.exists(`${proc}/70`); });
+        check('OBS: gracefully ends before applying and reopens without a forced kill', endedBeforeApply
+            && eq(control.terminated, [70]) && control.killed.length === 0 && eq(launcher.opened, ['com.obsproject.Studio.desktop']));
+        processFolder(72, 'other', 'app-gnome-obs-cli-72.scope', 'obs-cli', '/usr/bin/obs-cli');
+        check('OBS: does not match a missing process or an unrelated tool', !reopen.isObs(70)
+            && !reopen.isObs(72) && !reopen.isObs(0));
+        processFolder(71, 'libQt6Widgets', 'app-gnome-com.obsproject.Studio-71.scope', 'obs', '/app/bin/obs (deleted)');
+        check('OBS: recognizes an updated Flatpak binary', reopen.isObs(71));
+        const stuck = setup({ listed: [window('com.obsproject.Studio.desktop', 71)], stuck: new Set([71]) });
+        await stuck.reopen.around(stuck.reopen.candidates(), async () => {});
+        check('OBS: an unresponsive instance is not killed or reopened twice', eq(stuck.control.terminated, [71])
+            && stuck.control.killed.length === 0 && stuck.launcher.opened.length === 0);
+    }
+    files.removeTree(proc);
+
+    // Chromium must save its session before reopening with the newly generated theme.
+    entryFile('chromium.desktop', 'Name=Chromium\nExec=chromium %U\n');
+    processFolder(60, 'chromium', 'app-gnome-chromium-60.scope', 'chromium --user-data-dir=/tmp/chromium-profile --load-extension=/tmp/other', '/usr/lib/chromium/chromium');
+    {
+        const session = new actions.ChromiumSession('/tmp/theme');
+        const { reopen, control, launcher, windows: shown } = setup({ listed: [window('chromium.desktop', 60), window('chromium.desktop', 60)], chromium: session });
+        const relaunches = reopen.candidates();
+        check('chromium: groups all browser windows for one restart', relaunches.length === 1 && relaunches[0].windows.length === 2);
+        await reopen.around(relaunches, async () => {});
+        same('chromium: terminates gracefully and reopens with session and both extensions',
+            [control.terminated, control.killed, launcher.commands, shown.placed],
+            [[60], [], [['chromium', '--user-data-dir=/tmp/chromium-profile', '--restore-last-session', '--load-extension=/tmp/other,/tmp/theme']], [['chromium.desktop', 'chromium.desktop']]]);
+        check('chromium: ignores other browsers and sandboxed installations', !session.isChromium('/usr/lib/firefox/firefox') && !session.isChromium('/app/chromium/chromium'));
+        processFolder(61, 'chromium', 'app-gnome-chromium-61.scope', 'chromium --user-data-dir=/tmp/second', '/usr/lib/chromium/chromium');
+        processFolder(62, 'chromium', 'app-gnome-chromium-62.scope', 'chromium --user-data-dir=/tmp/third', '/usr/lib/chromium/chromium');
+        const separate = setup({ listed: [window('chromium.desktop', 61), window('chromium.desktop', 62)], chromium: session });
+        const separateRelaunches = separate.reopen.candidates();
+        check('chromium: independent browser instances retain their own data directories', separateRelaunches.length === 2
+            && separateRelaunches[0].command.includes('--user-data-dir=/tmp/second') && separateRelaunches[1].command.includes('--user-data-dir=/tmp/third'));
+        files.removeTree(`${proc}/62`);
+        const stuck = setup({ listed: [window('chromium.desktop', 61)], stuck: new Set([61]), chromium: session });
+        await stuck.reopen.around(stuck.reopen.candidates(), async () => {});
+        check('chromium: an unresponsive browser is never killed or opened a second time',
+            eq(stuck.control.terminated, [61]) && stuck.control.killed.length === 0 && stuck.launcher.opened.length === 0);
     }
     files.removeTree(proc);
 

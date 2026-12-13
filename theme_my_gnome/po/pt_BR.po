@@ -964,3 +964,6 @@ msgstr "Eles são fechados na hora, então salve antes o que estiver aberto nele
 #, javascript-format
 #~ msgid "GNOME's default (%s)"
 #~ msgstr "Padrão do GNOME (%s)"
+
+msgid "Chromium cannot restore private windows or their tabs."
+msgstr "O Chromium não consegue restaurar janelas anônimas nem suas abas."

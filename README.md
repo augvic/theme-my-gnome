@@ -39,6 +39,8 @@ schemes, backups and settings.
 | 🔐 | **Login screen** | Gives GDM your color scheme, interface font, icons, cursor and accent, with the administrator password, or once and for all. |
 | 📁 | **Folder colors** | Folders take the accent color in any SVG icon theme, through a small derived theme. |
 | 🦊 | **Firefox** | The scheme and the accent in Firefox's tabs, toolbars, address bar, menus and sidebar, and in its own pages (settings, add-ons, new tab), in every profile, Flatpak and Snap included. In a translucent scheme its header bar, sidebar and menus let the desktop show through; web pages keep their own colors. Firefox is reopened with every window and tab it had, if you allow it. |
+| 🌐 | **Chromium** | A generated browser theme colors the frame, toolbar, tabs, address bar and new tab page. The native Chromium launcher loads the current theme, including when the browser was closed during a scheme change. If open, it is reopened with its normal windows and tabs when app reopening is enabled. Chromium cannot restore private windows. |
+| 🎥 | **OBS Studio** | A Yami variant applies the scheme and accent to OBS's interface. Once selected, colors reload when the scheme changes; OBS must be closed or reopened for the initial selection and to switch between light and dark icons. |
 | 🤖 | **ChatGPT Desktop** | The light or dark scheme sets its surface and text colors; the accent follows your desktop. The app reloads to show the new look. |
 | 🖱️ | **Icons and cursors** | One icon theme (its light or dark member follows the scheme) and one cursor for every app, Qt and Flatpak included. |
 | 🔤 | **Fonts** | Interface, document, monospace and title fonts, scaling, smoothing, hinting, and terminal fonts for **kitty**, **foot** and **Ghostty**. |
@@ -81,6 +83,8 @@ GNOME Shell 51, on Wayland or X11, with GDM as the login screen.
 | Portals | `~/.config/xdg-desktop-portal/portals.conf` |
 | Terminals | a marked block in kitty, foot and Ghostty configs |
 | Firefox | a marked block in each profile's `chrome/userChrome.css`, `chrome/userContent.css` and `user.js` |
+| Chromium | a generated unpacked theme and launcher in `~/.local/share/theme-my-gnome/`, and a user desktop entry in `~/.local/share/applications/` |
+| OBS Studio | a generated variant and appearance settings in each native or Flatpak OBS configuration |
 | ChatGPT Desktop | its appearance settings, written through the bundled Codex app-server |
 | GNOME Shell | a stylesheet laid over the Shell's own theme, and its blur |
 | Window borders | Tile My GNOME's settings |
