@@ -20,7 +20,8 @@ export class ShellLauncher implements AppLauncher {
 
     startInBackground(command: readonly string[]): void {
         try {
-            Gio.AppInfo.create_from_commandline(command.map(word => GLib.shell_quote(word)).join(' '), null, Gio.AppInfoCreateFlags.NONE)
+            const commandline = command.map(word => GLib.shell_quote(word.replaceAll('%', '%%'))).join(' ');
+            Gio.AppInfo.create_from_commandline(commandline, null, Gio.AppInfoCreateFlags.NONE)
                 .launch([], global.create_app_launch_context(0, -1));
         } catch (error) {
             console.warn(`[theme-my-gnome] Could not start ${command[0]}: ${error instanceof Error ? error.message : String(error)}`);

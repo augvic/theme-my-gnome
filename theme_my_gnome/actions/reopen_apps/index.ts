@@ -2,6 +2,8 @@ import type { DesktopEntries } from '../../catalog/index.js';
 import type { AppProcesses, Clock, FileSystem } from '../../environment/index.js';
 import type { AppProcess, AppRelaunch, DesktopEntry, OpenWindow } from '../../models/index.js';
 import { EXTENSION_PREFERENCES_APP, isExtensionPreferencesApp } from '../../models/open_window/index.js';
+import { restartCommand } from '../../preferences/index.js';
+import type { AppRestartRule } from '../../preferences/index.js';
 import type { FirefoxSession } from './firefox_session/index.js';
 import type { ChromiumSession } from './chromium_session/index.js';
 
@@ -78,6 +80,7 @@ export class ReopenApps {
         private readonly autostart: readonly string[],
         private readonly firefox: FirefoxSession | null = null,
         private readonly chromium: ChromiumSession | null = null,
+        private readonly restartRules: () => readonly AppRestartRule[] = () => [],
     ) {}
 
     captureLayout(): WindowLayout {
@@ -85,14 +88,23 @@ export class ReopenApps {
     }
 
     /** Apps with windows first, then apps running in the background; the preferences app only if asked for. */
-    candidates(includePreferences = false, windows: readonly OpenWindow[] = this.openWindows.windows()): AppRelaunch[] {
+    candidates(includePreferences = false, windows: readonly OpenWindow[] = this.openWindows.windows(), customOnly = false): AppRelaunch[] {
+        const running = this.appProcesses.running();
+        const chatgpt = this.chatGptCandidate(windows);
+        const custom = this.customCandidates(windows, running, chatgpt);
+        const claimedPids = new Set(custom.flatMap(relaunch => relaunch.pids));
+        const explicit = chatgpt && !custom.some(relaunch => relaunch.app === CHATGPT_DESKTOP)
+            ? [...custom, chatgpt] : custom;
+        if (customOnly)
+            return explicit;
         const grouped = new Map<string, OpenWindow[]>();
         for (const window of windows)
             grouped.set(window.app, [...(grouped.get(window.app) ?? []), window]);
         const relaunches: AppRelaunch[] = [];
         const chromiumHandled = new Set<number>();
-        const shown = new Set<string>();
-        const kept = new Set(includePreferences ? [] : [...this.appProcesses.running(), ...windows].filter(entry => isExtensionPreferencesApp(entry.app)).map(entry => entry.pid));
+        const customApps = new Set(custom.map(relaunch => relaunch.app));
+        const shown = new Set(customApps);
+        const kept = new Set(includePreferences ? [] : [...running, ...windows].filter(entry => isExtensionPreferencesApp(entry.app)).map(entry => entry.pid));
         for (const [app, appWindows] of grouped) {
             if (isExtensionPreferencesApp(app)) {
                 shown.add(`${EXTENSION_PREFERENCES_APP}.desktop`);
@@ -104,19 +116,14 @@ export class ReopenApps {
                 continue;
             }
             const entry = this.desktopEntries.find(app);
+            const alreadyHandled = entry !== null && customApps.has(entry.identifier);
             if (entry !== null)
                 shown.add(entry.identifier);
-            if (appWindows.some(window => kept.has(window.pid)))
+            if (appWindows.some(window => kept.has(window.pid) || claimedPids.has(window.pid)))
                 continue;
-            if (entry === null || !this.canRestart(entry))
+            if (entry === null || entry.identifier === CHATGPT_DESKTOP || alreadyHandled || !this.canRestart(entry))
                 continue;
             const pids = [...new Set(appWindows.map(window => window.pid).filter(pid => pid > 0))].sort((a, b) => a - b);
-            if (entry.identifier === CHATGPT_DESKTOP) {
-                const allPids = [...new Set([...pids, ...this.chatGptPids()])].sort((a, b) => a - b);
-                if (allPids.length > 0)
-                    relaunches.push({ app, name: entry.name, desktopFile: entry.path, command: entry.command, windows: appWindows, pids: allPids, background: false });
-                continue;
-            }
             if (!appWindows.some(window => this.needsRestart(window.pid)))
                 continue;
             if (this.isTerminal(entry) && (pids.length === 0 || !pids.every(pid => this.isIdleTerminal(pid))))
@@ -135,24 +142,91 @@ export class ReopenApps {
             }
             relaunches.push({ app, name: entry.name, desktopFile: entry.path, command: entry.command, windows: appWindows, pids, background: false });
         }
-        const chatgpt = this.chatGptCandidates(windows);
-        return [...relaunches.filter(relaunch => this.desktopEntries.find(relaunch.app)?.identifier !== CHATGPT_DESKTOP), ...chatgpt, ...this.background(shown, new Set(windows.map(window => window.pid)), includePreferences)];
+        return [...relaunches, ...explicit, ...this.background(shown, new Set([...claimedPids, ...windows.map(window => window.pid)]), includePreferences, running)];
     }
 
     /** ChatGPT must reload its theme on every apply, including when it has no Shell-visible window. */
-    chatGptCandidates(windows: readonly OpenWindow[] = this.openWindows.windows()): AppRelaunch[] {
+    private chatGptCandidate(windows: readonly OpenWindow[]): AppRelaunch | null {
         const entry = this.desktopEntries.find(CHATGPT_DESKTOP);
         const pids = this.chatGptPids();
-        if (entry === null || pids.length === 0 || !this.canRestart(entry))
-            return [];
+        if (entry === null || !this.canRestart(entry))
+            return null;
         const appWindows = windows.filter(window => this.isChatGptWindow(window));
-        return [{
+        if (pids.length === 0 && appWindows.length === 0)
+            return null;
+        return {
             app: CHATGPT_DESKTOP, name: entry.name, desktopFile: entry.path, command: appWindows.length > 0 ? entry.command : [],
             windows: appWindows, pids: [...new Set([...pids, ...appWindows.map(window => window.pid).filter(pid => pid > 0)])].sort((a, b) => a - b),
             // With no window to restore, stop the resident process and leave it stopped. Its next normal launch reads
             // the new theme, and this avoids flashing a window open just to close it again.
             background: appWindows.length === 0,
-        }];
+        };
+    }
+
+    private customCandidates(windows: readonly OpenWindow[], running: readonly AppProcess[], chatgpt: AppRelaunch | null): AppRelaunch[] {
+        const rules = this.restartRules().filter(rule => !isExtensionPreferencesApp(rule.app))
+            .map(rule => ({ rule, command: restartCommand(rule.command) }))
+            .filter(({ command }) => command.length > 0);
+        const matches = this.appProcesses.runningPaths(
+            new Set(rules.map(({ rule }) => rule.process).filter(path => path.startsWith('/'))),
+            new Set(rules.map(({ command }) => command[0]!).filter(path => path.startsWith('/'))),
+            executable => this.isInterpreter(executable));
+        const results: AppRelaunch[] = [];
+        const claimedPids = new Set<number>();
+        const claimedWindows = new Set<OpenWindow>();
+        const claimedApps = new Set<string>();
+        for (const { rule, command } of rules) {
+            const entry = rule.app ? this.desktopEntries.find(rule.app) : null;
+            if (entry?.terminal)
+                continue;
+            const app = entry?.identifier ?? rule.app;
+            const stem = app.replace(/\.desktop$/, '');
+            const pids = new Set(matches.processes.get(rule.process));
+            for (const pid of matches.launchers.get(command[0]!) ?? []) {
+                const args = this.appProcesses.command(pid).slice(2);
+                if (args.length === command.length - 1 && args.every((arg, index) => arg === command[index + 1]))
+                    pids.add(pid);
+            }
+            const byApp = (name: string) => Boolean(app) && (name.replace(/\.desktop$/, '').toLowerCase() === stem.toLowerCase()
+                || (entry !== null && this.desktopEntries.find(name)?.identifier === entry.identifier));
+            const appWindows = windows.filter(window => !isExtensionPreferencesApp(window.app) && (pids.has(window.pid) || byApp(window.app)));
+            if (stem && appWindows.length === 0) {
+                for (const process of running) {
+                    const scope = process.app.slice(process.app.indexOf('-') + 1);
+                    if (process.app === stem || scope === stem)
+                        pids.add(process.pid);
+                }
+            }
+            for (const window of appWindows) {
+                if (window.pid > 0)
+                    pids.add(window.pid);
+            }
+            const builtIn = chatgpt && (app === CHATGPT_DESKTOP || chatgpt.windows.some(window => appWindows.includes(window))
+                || chatgpt.pids.some(pid => pids.has(pid))) ? chatgpt : null;
+            const identity = builtIn?.app ?? (app || rule.process);
+            const restore = builtIn ? [...new Set([...builtIn.windows, ...appWindows])] : appWindows;
+            for (const pid of builtIn?.pids ?? [])
+                pids.add(pid);
+            if ((pids.size === 0 && restore.length === 0) || claimedApps.has(identity)
+                || restore.some(window => claimedWindows.has(window)) || [...pids].some(pid => claimedPids.has(pid)))
+                continue;
+            if (entry && this.isTerminal(entry) && (pids.size === 0 || ![...pids].every(pid => this.isIdleTerminal(pid))))
+                continue;
+            const background = restore.length === 0;
+            if (background && !rule.background && !builtIn)
+                continue;
+            results.push({
+                app: identity, name: builtIn?.name ?? entry?.name ?? (app || rule.process.split('/').at(-1) || command[0]!),
+                desktopFile: '', command: !background || rule.background ? command : [], windows: restore,
+                pids: [...pids].sort((a, b) => a - b), background, custom: true,
+            });
+            claimedApps.add(identity);
+            for (const pid of pids)
+                claimedPids.add(pid);
+            for (const window of restore)
+                claimedWindows.add(window);
+        }
+        return results;
     }
 
     private chatGptPids(): number[] {
@@ -165,9 +239,9 @@ export class ReopenApps {
      * unit, or else by its program: a unit made for a bare command (app-gnome-'/usr/bin/easyeffects'-1.scope, as a
      * command started without its desktop entry gets) names no app.
      */
-    background(shown: ReadonlySet<string>, windowPids: ReadonlySet<number>, includePreferences = false): AppRelaunch[] {
+    background(shown: ReadonlySet<string>, windowPids: ReadonlySet<number>, includePreferences = false, running = this.appProcesses.running()): AppRelaunch[] {
         const grouped = new Map<string, AppProcess[]>();
-        for (const process of this.appProcesses.running())
+        for (const process of running)
             grouped.set(process.app, [...(grouped.get(process.app) ?? []), process]);
         const relaunches: AppRelaunch[] = [];
         for (const [app, processes] of grouped) {
@@ -280,7 +354,10 @@ export class ReopenApps {
         if (restarting.length === 0)
             return operation();
         const ended = new Set(restarting.flatMap(relaunch => relaunch.pids));
-        const executables = new Set([...ended].filter(pid => !this.isChromium(pid) && !this.isObs(pid)).map(pid => this.appProcesses.executable(pid)).filter(executable => executable && !this.isInterpreter(executable)));
+        const executablePids = restarting.flatMap(relaunch => relaunch.custom ? relaunch.pids.filter(pid => this.isChatGpt(pid)) : relaunch.pids);
+        const executables = new Set(executablePids
+            .filter(pid => !this.isChromium(pid) && !this.isObs(pid)).map(pid => this.appProcesses.executable(pid))
+            .filter(executable => executable && !this.isInterpreter(executable)));
         const firefoxProfiles = this.firefox !== null && [...ended].some(pid => this.isFirefox(pid)) ? this.firefox.open() : [];
         await this.close(restarting);
         this.firefox?.resumeOnce(firefoxProfiles);
@@ -296,10 +373,11 @@ export class ReopenApps {
     }
 
     async close(relaunches: readonly AppRelaunch[]): Promise<void> {
-        const unknown = relaunches.filter(relaunch => relaunch.pids.length === 0 && relaunch.windows.length > 0).map(relaunch => relaunch.app);
-        if (unknown.length > 0)
+        const unknown = new Set(relaunches.filter(relaunch => relaunch.pids.length === 0)
+            .flatMap(relaunch => relaunch.windows.map(window => window.app)));
+        if (unknown.size > 0)
             // A window whose process the desktop does not know can only be closed, as its close button would.
-            this.openWindows.close(unknown);
+            this.openWindows.close([...unknown]);
         const pids = relaunches.flatMap(relaunch => relaunch.pids);
         await Promise.all([this.appProcesses.end(pids.filter(pid => !this.isChromium(pid) && !this.isObs(pid))),
             this.appProcesses.endGracefully(pids.filter(pid => this.isChromium(pid) || this.isObs(pid)))]);
@@ -348,7 +426,7 @@ export class ReopenApps {
     private startWindowApp(relaunch: AppRelaunch, openPreferences?: () => Promise<boolean>): WindowPlacement | undefined {
         if (!isExtensionPreferencesApp(relaunch.app)) {
             const placement = relaunch.windows.length > 0 ? this.openWindows.place(relaunch.windows) : undefined;
-            const command = this.chromium && relaunch.command.includes('--restore-last-session')
+            const command = !relaunch.custom && this.chromium && relaunch.command.includes('--restore-last-session')
                 ? this.chromium.forLaunch(relaunch.command) : relaunch.command;
             this.launcher.open({ ...relaunch, command });
             return placement;

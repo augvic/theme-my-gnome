@@ -960,3 +960,55 @@ msgstr "Este backup não registrou a aparência da tela de login."
 
 msgid "The login screen could not be restored to the saved appearance."
 msgstr "Não foi possível restaurar a aparência salva da tela de login."
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:21
+msgid "App restart rules"
+msgstr "Regras para reiniciar aplicativos"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:22
+msgid "Choose which running apps or scripts to restart when applying a theme and how to start them again."
+msgstr "Escolha quais aplicativos ou scripts em execução devem reiniciar ao aplicar um tema e como iniciá-los novamente."
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:24
+msgid "Add a restart rule"
+msgstr "Adicionar uma regra de reinício"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:30
+msgid "New restart rule"
+msgstr "Nova regra de reinício"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:32
+msgid "Application ID (for example, chatgpt.desktop)"
+msgstr "ID do aplicativo (por exemplo, chatgpt.desktop)"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:33
+msgid "Absolute process or script path (optional with an app ID)"
+msgstr "Caminho absoluto do processo ou script (opcional com o ID do aplicativo)"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:34
+msgid "Command to run after applying"
+msgstr "Comando a executar após a aplicação"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:35
+msgid "Restart when running without a window"
+msgstr "Reiniciar quando estiver em execução sem janela"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:40
+msgid "Remove"
+msgstr "Remover"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:41
+msgid "Save rule"
+msgstr "Salvar regra"
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:51
+msgid "Enter an application ID or an absolute process or script path."
+msgstr "Informe o ID de um aplicativo ou o caminho absoluto de um processo ou script."
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:55
+msgid "Enter a command that starts an executable program or script."
+msgstr "Informe um comando que inicie um programa ou script executável."
+
+#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:61
+msgid "A rule already uses that application ID or process path."
+msgstr "Já existe uma regra para esse ID de aplicativo ou caminho de processo."

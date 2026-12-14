@@ -1,3 +1,5 @@
+import GLib from 'gi://GLib';
+
 import type { AppProcess } from '../../models/index.js';
 import type { FileSystem } from '../file_system/index.js';
 
@@ -90,6 +92,38 @@ export class AppProcesses {
     /** User-owned processes whose executable matches, including apps outside a named systemd app scope. */
     runningExecutablesMatching(matches: (executable: string) => boolean): number[] {
         return this.pids().filter(pid => matches(this.executable(pid)));
+    }
+
+    /** Finds executables and scripts within the user's processes, including outside desktop scopes. */
+    runningPaths(paths: ReadonlySet<string>, scripts: ReadonlySet<string>, isInterpreter: (executable: string) => boolean):
+        { processes: Map<string, number[]>; launchers: Map<string, number[]> } {
+        const processes = new Map<string, number[]>();
+        const launchers = new Map<string, number[]>();
+        if (paths.size === 0 && scripts.size === 0)
+            return { processes, launchers };
+        for (const pid of this.pids()) {
+            if (pid === this.own)
+                continue;
+            const executable = this.executable(pid);
+            if (paths.has(executable) && this.isRunning(pid))
+                processes.set(executable, [...(processes.get(executable) ?? []), pid]);
+            if (executable && isInterpreter(executable)) {
+                const script = this.command(pid)[1];
+                if (!script || script.startsWith('-'))
+                    continue;
+                const cwd = script.startsWith('/') ? '/' : this.fileSystem.linkTarget(`${this.processes}/${pid}/cwd`);
+                if (cwd === null)
+                    continue;
+                const path = GLib.canonicalize_filename(script, cwd);
+                if ((!paths.has(path) && !scripts.has(path)) || !this.isRunning(pid))
+                    continue;
+                if (paths.has(path) && path !== executable)
+                    processes.set(path, [...(processes.get(path) ?? []), pid]);
+                if (scripts.has(path))
+                    launchers.set(path, [...(launchers.get(path) ?? []), pid]);
+            }
+        }
+        return { processes, launchers };
     }
 
     /** Every process started under this one, its children's children included, by the name the kernel gives it. */

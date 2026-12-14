@@ -68,6 +68,14 @@ You make the simple choices; Theme My GNOME makes the technical ones:
 - **Apps that only show a new look when they start again** (libadwaita, GTK 4 and Qt apps, and Firefox, which restores its session) are reopened where they were, if you allow it; GNOME Software and apps in the background come back as they ran.
 - **The heavy work** (files, caches, the administrator password) runs in a separate worker process, so GNOME Shell never stalls.
 
+### Reopen an app with a custom launcher
+
+Go to **Settings → App restart rules** and add a rule. Enter the app's desktop ID (such as `chatgpt.desktop`), the absolute path of its running executable or script, or both. Enter the command that should reopen it after the theme is applied. Use quotes around paths or arguments with spaces. If the app already has an automatic restart, the rule supplies its launch command.
+
+A rule only runs when it finds the app's window or process. For apps and scripts that should also come back without a window, enable **Restart when running without a window** and use a command that starts them in the background.
+
+For a ChatGPT Desktop wrapper such as Gepeto Model Picker, enter `chatgpt.desktop` as the app ID and the absolute path to `run-model-picker.sh` as the launch command. The wrapper replaces itself with Node.js, so to also stop the old picker when relaunching, enter the absolute path to `gepeto-model-picker/index.mjs` as the process path. Leave the background option off if the wrapper opens a window.
+
 ## 🖥️ Supported desktop
 
 GNOME Shell 51, on Wayland or X11, with GDM as the login screen.

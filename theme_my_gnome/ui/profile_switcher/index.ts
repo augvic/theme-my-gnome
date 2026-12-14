@@ -252,9 +252,8 @@ export class ProfileSwitcher {
     private async switchProfile(profile: ProfileSummary, draft: string | null, layout: WindowLayout): Promise<Applied | null> {
         const current = (this.profiles ?? (await this.summaries())).find(candidate => candidate.path === this.preferences.currentProfile());
         this.logger.info(`${current?.path === profile.path ? 'Reapplying' : 'Switching to'} ${profile.name}`);
-        const relaunches = this.lookChanges(profile, current)
-            ? await this.prompt.choose(true, layout.windows)
-            : this.reopenApps.chatGptCandidates(layout.windows);
+        const lookChanges = this.lookChanges(profile, current);
+        const relaunches = await this.prompt.choose(lookChanges, layout.windows, !lookChanges);
         if (relaunches === null) {
             this.logger.info('Switching cancelled');
             return null;

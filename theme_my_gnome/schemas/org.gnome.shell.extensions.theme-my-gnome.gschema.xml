@@ -37,6 +37,10 @@
       <default>'ask'</default>
       <summary>Whether a new look closes and reopens the apps that need it</summary>
     </key>
+    <key name="app-restart-rules" type="a(sssb)">
+      <default>[]</default>
+      <summary>Custom restart rules with an application ID, process path, command and background option</summary>
+    </key>
     <key name="login-screen-unattended" type="b">
       <default>false</default>
       <summary>Whether the login screen may be updated without asking for the password</summary>

@@ -14,4 +14,5 @@ export interface AppRelaunch {
     readonly pids: readonly number[];
     readonly background: boolean;
     readonly service?: string;
+    readonly custom?: boolean;
 }

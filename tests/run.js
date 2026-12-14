@@ -1530,14 +1530,54 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
     }
     const window = (app, pid) => ({ app, pid, x: 10, y: 20, width: 300, height: 200, workspace: 1, maximized: false, fullscreen: false, minimized: false });
     const uid = new Gio.Credentials().get_unix_user();
-    const setup = ({ listed = [], stuck = new Set(), autostart = [], firefox = null, chromium = null } = {}) => {
+    const setup = ({ listed = [], stuck = new Set(), autostart = [], firefox = null, chromium = null, restartRules = [] } = {}) => {
         const clock = new FakeClock();
         const control = new FakeControl(stuck);
         const windows = new FakeWindows(listed);
         const launcher = new FakeLauncher(windows);
         const processes = new AppProcesses(files, control, clock, uid, -1, proc);
-        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart, firefox, chromium) };
+        return { clock, control, windows, launcher, processes, reopen: new actions.ReopenApps(windows, entries, processes, launcher, clock, files, autostart, firefox, chromium, () => restartRules) };
     };
+
+    {
+        entryFile('chatgpt.desktop', 'Name=ChatGPT\nExec=chatgpt %U\nStartupWMClass=ChatGPT\n');
+        const picker = `${home}/picker/index.mjs`;
+        const wrapper = `${home}/run-picker.sh`;
+        files.writeText(wrapper, '#!/usr/bin/bash\n');
+        GLib.spawn_sync(null, ['/usr/bin/chmod', '+x', wrapper], null, 0, null);
+        const worker = `${home}/worker.sh`;
+        const restartRules = [
+            { app: 'chatgpt.desktop', process: picker, command: `${wrapper} picker`, background: false },
+            { app: '', process: worker, command: '/usr/bin/true background', background: true },
+            { app: 'bitwarden.desktop', process: '', command: '/usr/bin/true bitwarden', background: false },
+        ];
+        processFolder(201, 'electron', 'session.scope', 'ChatGPT', '/opt/chatgpt/ChatGPT');
+        processFolder(202, 'node', 'session.scope', 'node picker/index.mjs', '/usr/bin/node');
+        Gio.File.new_for_path(`${proc}/202/cwd`).make_symbolic_link(home, null);
+        processFolder(203, 'node', 'session.scope', 'node other.mjs', '/usr/bin/node');
+        processFolder(204, 'bash', 'session.scope', `bash ${worker}`, '/usr/bin/bash');
+        processFolder(205, 'bash', 'session.scope', `bash ${wrapper} picker`, '/usr/bin/bash');
+        processFolder(206, 'bash', 'session.scope', `bash ${wrapper} other`, '/usr/bin/bash');
+        const saved = window('ChatGPT', 201);
+        const { reopen, windows, launcher, control } = setup({ listed: [saved], restartRules });
+        const noWindow = reopen.candidates(false, [], true);
+        same('background rules preserve ChatGPT window state and find scripts outside desktop scopes',
+            noWindow.map(plan => [plan.app, plan.pids, plan.command]),
+            [['chatgpt.desktop', [201, 202, 205], []], [worker, [204], ['/usr/bin/true', 'background']]]);
+        const plans = reopen.candidates(false, [saved], true);
+        same('custom rules skip closed apps and pick the correct processes', plans.map(plan => [plan.app, plan.pids]),
+            [['chatgpt.desktop', [201, 202, 205]], [worker, [204]]]);
+        check('the configured wrapper takes precedence over the desktop entry', plans[0].desktopFile === '' && plans[0].windows[0] === saved);
+        await reopen.around(plans, async () => {
+            same('custom processes and a still-starting wrapper are stopped before the theme changes', control.killed, [201, 202, 205, 204]);
+            same('the wrapper has not started while applying the theme', launcher.commands, []);
+        });
+        same('the wrapper opens once and restores the previous window', [launcher.commands, windows.placed],
+            [[[wrapper, 'picker']], [['ChatGPT']]]);
+        same('the running script starts again without a window', launcher.started, [['/usr/bin/true', 'background']]);
+        files.removeTree(`${proc}/203`);
+        files.removeTree(`${proc}/206`);
+    }
 
     processFolder(1, 'libadwaita-1');
     processFolder(2, 'libQt6Widgets');

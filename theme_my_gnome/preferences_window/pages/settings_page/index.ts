@@ -3,6 +3,8 @@ import Gtk from 'gi://Gtk';
 
 import type { Composition } from '../../../composition/index.js';
 import type { AddOn } from '../../../models/index.js';
+import { restartCommand } from '../../../preferences/index.js';
+import type { AppRestartRule, Preferences } from '../../../preferences/index.js';
 import { choiceRow, draftPage } from '../../page_kit/index.js';
 import type { PageContext } from '../../page_kit/index.js';
 import { _, format, N_ } from '../../../translation/index.js';
@@ -13,6 +15,72 @@ const LANGUAGE_CHOICES = [
     ['es', 'Español'], ['fr', 'Français'], ['it', 'Italiano'], ['ru', 'Русский'],
 ] as const;
 const REOPEN_CHOICES = [['ask', N_('Ask each time')], ['always', N_('Always')], ['never', N_('Never')]] as const;
+
+function restartRulesGroup(context: PageContext, preferences: Preferences): Adw.PreferencesGroup {
+    const group = new Adw.PreferencesGroup({
+        title: _('App restart rules'),
+        description: _('Choose which running apps or scripts to restart when applying a theme and how to start them again.'),
+    });
+    const add = new Gtk.Button({ icon_name: 'list-add-symbolic', tooltip_text: _('Add a restart rule'), valign: Gtk.Align.CENTER });
+    group.set_header_suffix(add);
+    let rules = preferences.appRestartRules();
+
+    function addRule(saved: AppRestartRule | null): void {
+        let current = saved;
+        const title = () => current?.app || current?.process || _('New restart rule');
+        const row = new Adw.ExpanderRow({ title: title(), use_markup: false, expanded: saved === null });
+        const app = new Adw.EntryRow({ title: _('Application ID (for example, chatgpt.desktop)'), text: saved?.app ?? '' });
+        const process = new Adw.EntryRow({ title: _('Absolute process or script path (optional with an app ID)'), text: saved?.process ?? '' });
+        const command = new Adw.EntryRow({ title: _('Command to run after applying'), text: saved?.command ?? '' });
+        const background = new Adw.SwitchRow({ title: _('Restart when running without a window'), active: saved?.background ?? false });
+        for (const field of [app, process, command, background])
+            row.add_row(field);
+
+        const actions = new Adw.ActionRow();
+        const remove = new Gtk.Button({ label: _('Remove'), valign: Gtk.Align.CENTER });
+        const save = new Gtk.Button({ label: _('Save rule'), valign: Gtk.Align.CENTER, css_classes: ['suggested-action'] });
+        actions.add_suffix(remove);
+        actions.add_suffix(save);
+        row.add_row(actions);
+        group.add(row);
+
+        save.connect('clicked', () => {
+            const rule = { app: app.text.trim(), process: process.text.trim(), command: command.text.trim(), background: background.active };
+            if ((!rule.app && !rule.process) || (rule.app && !/^[A-Za-z0-9_.-]+$/.test(rule.app))
+                || (rule.process && !rule.process.startsWith('/'))) {
+                context.toast(_('Enter an application ID or an absolute process or script path.'));
+                return;
+            }
+            if (restartCommand(rule.command).length === 0) {
+                context.toast(_('Enter a command that starts an executable program or script.'));
+                return;
+            }
+            const appId = (id: string) => id.toLowerCase().replace(/\.desktop$/, '');
+            if (rules.some(other => other !== current && ((rule.app && appId(other.app) === appId(rule.app))
+                || (rule.process && other.process === rule.process)))) {
+                context.toast(_('A rule already uses that application ID or process path.'));
+                return;
+            }
+            rules = current ? rules.map(other => other === current ? rule : other) : [...rules, rule];
+            preferences.setAppRestartRules(rules);
+            current = rule;
+            row.title = title();
+            row.expanded = false;
+        });
+        remove.connect('clicked', () => {
+            if (current) {
+                rules = rules.filter(other => other !== current);
+                preferences.setAppRestartRules(rules);
+            }
+            group.remove(row);
+        });
+    }
+
+    for (const rule of rules)
+        addRule(rule);
+    add.connect('clicked', () => addRule(null));
+    return group;
+}
 
 /**
  * One add-on: what it does, and either that it is installed or a button that installs it. Installing asks for the
@@ -74,6 +142,7 @@ export function settingsPage(context: PageContext, root: Composition): Adw.Prefe
     switching.add(choiceRow(_('Reopen apps'), REOPEN_CHOICES.map(([value, label]) => [value, _(label)] as const), preferences.reopenApps(), choice => preferences.setReopenApps(choice as 'ask' | 'always' | 'never'),
         _('Apps that only show a new look once they start again')));
     page.add(switching);
+    page.add(restartRulesGroup(context, preferences));
 
     if (root.displayManager.supportsAppearance) {
         const login = new Adw.PreferencesGroup({ title: _('Login Screen'), description: _('The login screen takes the look too, which needs the administrator password.') });

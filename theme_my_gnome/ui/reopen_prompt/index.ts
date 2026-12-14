@@ -21,9 +21,9 @@ export class ReopenPrompt {
     constructor(private readonly reopenApps: ReopenApps, private readonly preferences: Preferences) {}
 
     /** The apps to end and reopen, or null when the user cancelled the change. */
-    async choose(includePreferences = false, windows?: readonly OpenWindow[]): Promise<AppRelaunch[] | null> {
+    async choose(includePreferences = false, windows?: readonly OpenWindow[], customOnly = false): Promise<AppRelaunch[] | null> {
         const choice = this.preferences.reopenApps();
-        const relaunches = this.reopenApps.candidates(includePreferences, windows);
+        const relaunches = this.reopenApps.candidates(includePreferences, windows, customOnly);
         const required = relaunches.filter(relaunch => relaunch.app === 'chatgpt.desktop');
         const optional = relaunches.filter(relaunch => relaunch.app !== 'chatgpt.desktop');
         if (choice === 'never')

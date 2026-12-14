@@ -1,4 +1,22 @@
 import type Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+export interface AppRestartRule {
+    readonly app: string;
+    readonly process: string;
+    readonly command: string;
+    readonly background: boolean;
+}
+
+/** Parse a command with quoted arguments. GLib launches it directly with the user's session environment. */
+export function restartCommand(command: string): string[] {
+    try {
+        const [, words] = GLib.shell_parse_argv(command);
+        return words?.[0] && GLib.find_program_in_path(words[0]) ? words : [];
+    } catch {
+        return [];
+    }
+}
 
 /** Add-on keys that changed: Tiling My GNOME is now Tile My GNOME, so declining one declines the other. */
 const RENAMED_ADD_ONS: Readonly<Record<string, string>> = { 'tiling-my-gnome@augvic': 'tile-my-gnome@augvic' };
@@ -45,6 +63,17 @@ export class Preferences {
 
     setReopenApps(choice: 'ask' | 'always' | 'never'): void {
         this.settings.set_string('reopen-apps', choice);
+    }
+
+    appRestartRules(): AppRestartRule[] {
+        const rules = this.settings.get_value('app-restart-rules').deepUnpack() as [string, string, string, boolean][];
+        return rules.map(([app, process, command, background]) => ({ app, process, command, background }));
+    }
+
+    setAppRestartRules(rules: readonly AppRestartRule[]): void {
+        this.settings.set_value('app-restart-rules', new GLib.Variant('a(sssb)', rules.map((rule): [string, string, string, boolean] => [
+            rule.app, rule.process, rule.command, rule.background,
+        ])));
     }
 
     /** Whether the user allowed the login screen to be updated without asking for the password. */
