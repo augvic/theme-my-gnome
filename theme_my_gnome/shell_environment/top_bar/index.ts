@@ -17,11 +17,9 @@ const DEFAULT_HEIGHT = 32;
 const GAP = 8;
 /** How long the bar takes to settle on the top edge or float off it: as long as the overview takes to come and go. */
 const SETTLE_TIME = 250;
-/**
- * How many steps the bar's sides, corners and islands take as it settles, its slide being smooth: each step restyles
- * every button on the bar, which on every frame made the slide stutter.
- */
-const SETTLE_STEPS = 6;
+/** The slide updates every frame. Geometry changes less often because each change lays out and repaints the panel. */
+const GEOMETRY_STEPS = 2;
+const ISLAND_STEPS = 4;
 /** Room an island keeps at its sides, around its first and last items. */
 const ISLAND_PADDING = 4;
 /** On the bar while it draws islands: SurfaceBlur blurs the islands then, and not the whole bar. */
@@ -34,6 +32,11 @@ interface PanelGroups {
     _leftBox?: St.BoxLayout;
     _centerBox?: St.BoxLayout;
     _rightBox?: St.BoxLayout;
+}
+
+interface PanelStyle {
+    readonly bar: string;
+    readonly group: string;
 }
 
 /**
@@ -66,8 +69,8 @@ export class TopBar {
     private settle: Clutter.Timeline | null = null;
     /** The look at the windows queued for the next frame. */
     private syncLater = 0;
-    /** The bar's color, read once while the bar settles: reading it builds and styles a stand-in. */
-    private color: { red: number; green: number; blue: number; alpha: number } | null = null;
+    private styles: PanelStyle[] = [];
+    private appliedStyle: PanelStyle | undefined;
 
     constructor(private readonly settings: Gio.Settings) {}
 
@@ -121,8 +124,12 @@ export class TopBar {
         if (this.windows.has(window))
             return;
         const target = window as unknown as { connect(signal: string, callback: () => void): number };
-        const ids = ['notify::maximized-vertically', 'notify::fullscreen', 'notify::minimized', 'workspace-changed', 'position-changed']
+        const ids = ['notify::maximized-vertically', 'notify::fullscreen', 'notify::minimized', 'workspace-changed']
             .map(signal => target.connect(signal, () => this.queueSync()));
+        ids.push(target.connect('position-changed', () => {
+            if (window.maximized_vertically || window.is_fullscreen())
+                this.queueSync();
+        }));
         ids.push(window.connect('unmanaged', () => {
             this.windows.get(window)?.forEach(id => window.disconnect(id));
             this.windows.delete(window);
@@ -138,8 +145,8 @@ export class TopBar {
         const monitor = Main.layoutManager.primaryIndex;
         const workspace = global.workspace_manager.get_active_workspace();
         return global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null).some(window =>
-            !window.minimized && window.get_monitor() === monitor && window.located_on_workspace(workspace)
-            && window.showing_on_its_workspace() && (window.maximized_vertically || window.is_fullscreen()));
+            !window.minimized && (window.maximized_vertically || window.is_fullscreen()) && window.get_monitor() === monitor
+            && window.located_on_workspace(workspace) && window.showing_on_its_workspace());
     }
 
     /** Looks again once, before the next frame: a window dragged or animated moves on every frame. */
@@ -165,23 +172,23 @@ export class TopBar {
     private settleTo(target: number): void {
         this.stopSettling();
         const from = this.floatAmount;
-        if (from === target || !Main.panel.mapped) {
+        if (from === target || !Main.panel.mapped || this.styles.length === 1) {
             this.floatAmount = target;
-            this.update();
+            this.render();
             return;
         }
         const settle = new Clutter.Timeline({ actor: Main.panel, duration: SETTLE_TIME });
         settle.set_progress_mode(Clutter.AnimationMode.EASE_OUT_QUAD);
         settle.connect('new-frame', () => {
             this.floatAmount = from + (target - from) * settle.get_progress();
-            this.update(true);
+            this.render();
         });
         settle.connect('stopped', () => {
             if (this.settle !== settle)
                 return;
             this.settle = null;
             this.floatAmount = target;
-            this.update(true);
+            this.render();
         });
         this.settle = settle;
         settle.start();
@@ -211,6 +218,8 @@ export class TopBar {
     }
 
     private reset(): void {
+        this.appliedStyle = undefined;
+        this.styles = [];
         Main.panel.translation_y = 0;
         this.setOwnStyle(Main.panel, '');
         Main.panel.remove_style_class_name(ISLANDS_CLASS);
@@ -255,54 +264,67 @@ export class TopBar {
         return color;
     }
 
-    /**
-     * Styles the bar as the settings and the float amount say. A frame of the bar settling changes only what moves,
-     * in whole pixels and steps of opacity, so that most frames change nothing and the bar's buttons are not all
-     * restyled again on each.
-     */
-    private update(frame = false): void {
-        if (!frame) {
-            this.reset();
-            this.color = null;
-        }
+    /** Prepare every style when the appearance changes, including the first trip away from the screen edge. */
+    private update(): void {
         const floating = this.settings.get_boolean(FLOATING);
         const radius = Math.max(0, this.settings.get_int(RADIUS));
         const height = this.settings.get_int(HEIGHT);
         const session = Main.sessionMode as unknown as { isLocked: boolean; isGreeter: boolean };
         const islands = this.settings.get_boolean(ISLANDS) && !session.isLocked && !session.isGreeter;
-        const bar: string[] = [];
-        if (height !== DEFAULT_HEIGHT)
-            bar.push(`height: ${height}px`);
-        // Islands float by themselves: held in from the edges as a floating bar is, unless a window fills the screen.
-        if (floating || islands) {
-            // Drawn lower, not laid out lower: the room the windows leave above them stays the bar's own height.
-            // The slide is a transform, smooth and free; the sides and corners are styled, in a few steps.
-            const stepped = Math.round(this.floatAmount * SETTLE_STEPS) / SETTLE_STEPS;
-            bar.push(`margin: 0 ${Math.round(GAP * stepped)}px`, `border-radius: ${Math.round(radius * stepped)}px`);
-            Main.panel.translation_y = GAP * this.floatAmount;
-        }
-        // On the top edge the bar is whole again: the islands melt into it as it settles, and part from it as it floats.
-        const islandAmount = islands ? Math.round(this.floatAmount * SETTLE_STEPS) / SETTLE_STEPS : 0;
-        if (islandAmount > 0) {
-            const color = this.color ??= this.barColor();
-            const rgba = (alpha: number) => `rgba(${color.red}, ${color.green}, ${color.blue}, ${(color.alpha / 255 * alpha).toFixed(3)})`;
-            bar.push(`background-color: ${rgba(1 - islandAmount)}`);
-            if (islandAmount === 1)
-                bar.push('box-shadow: none');
-            for (const group of this.groups()) {
-                group.add_style_class_name(ISLAND_CLASS);
-                this.setOwnStyle(group, `background-color: ${rgba(islandAmount)}; border-radius: ${radius}px; padding: 0 ${Math.round(ISLAND_PADDING * islandAmount)}px;`);
+        const color = islands ? this.barColor() : null;
+        const steps = islands ? ISLAND_STEPS : floating ? GEOMETRY_STEPS : 0;
+        this.styles = Array.from({ length: steps + 1 }, (_unused, step) => {
+            const bar: string[] = [];
+            let group = '';
+            if (height !== DEFAULT_HEIGHT)
+                bar.push(`height: ${height}px;`);
+            if (steps > 0) {
+                const geometry = Math.round(step * GEOMETRY_STEPS / steps) / GEOMETRY_STEPS;
+                bar.push(`margin: 0 ${Math.round(GAP * geometry)}px; border-radius: ${Math.round(radius * geometry)}px;`);
             }
-            Main.panel.add_style_class_name(ISLANDS_CLASS);
-        } else if (frame) {
-            // Settled on the top edge: the islands are one bar again.
-            for (const group of this.groups()) {
-                this.setOwnStyle(group, '');
-                group.remove_style_class_name(ISLAND_CLASS);
+            if (color !== null && step > 0) {
+                const rgba = (alpha: number) => `rgba(${color.red}, ${color.green}, ${color.blue}, ${alpha.toFixed(4)})`;
+                const alpha = color.alpha / 255;
+                const fill = alpha * (1 - step / steps);
+                // The group is drawn over the fill. Keep their combined alpha equal to the theme's alpha.
+                const island = (alpha - fill) / (1 - fill);
+                bar.push(`background-color: ${rgba(fill)}; box-shadow: none;`);
+                group = `background-color: ${rgba(island)}; border-radius: ${radius}px; padding: 0 ${ISLAND_PADDING}px;`;
             }
-            Main.panel.remove_style_class_name(ISLANDS_CLASS);
+            return { bar: bar.join(' '), group };
+        });
+        this.render();
+    }
+
+    private render(): void {
+        const last = this.styles.length - 1;
+        // This transform leaves the height reserved for maximized windows fixed.
+        Main.panel.translation_y = last > 0 ? GAP * this.floatAmount : 0;
+        const step = Math.round(this.floatAmount * last);
+        const style = this.styles[step]!;
+        const previous = this.appliedStyle;
+        if (style === previous)
+            return;
+        this.appliedStyle = style;
+        this.setOwnStyle(Main.panel, style.bar);
+        if (previous?.group !== style.group) {
+            const islands = style.group !== '';
+            const changedMode = islands !== Boolean(previous?.group);
+            for (const group of this.groups()) {
+                this.setOwnStyle(group, style.group);
+                if (changedMode) {
+                    if (islands)
+                        group.add_style_class_name(ISLAND_CLASS);
+                    else
+                        group.remove_style_class_name(ISLAND_CLASS);
+                }
+            }
+            if (changedMode) {
+                if (islands)
+                    Main.panel.add_style_class_name(ISLANDS_CLASS);
+                else
+                    Main.panel.remove_style_class_name(ISLANDS_CLASS);
+            }
         }
-        if (bar.length > 0)
-            this.setOwnStyle(Main.panel, `${bar.join('; ')};`);
     }
 }
