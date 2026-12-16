@@ -291,6 +291,7 @@ export class GnomeShellTheme implements Backend {
         const surfaces: Record<string, (value: string) => string> = Object.fromEntries(OVERVIEW_SURFACES.map(selector =>
             [selector, (value: string) => value === '@SURFACE@' ? `rgba(@SURFACE_RGB@, ${alpha})` : value]));
         surfaces['#overviewGroup'] = () => 'transparent';
+        surfaces['.workspace-animation'] = value => value;
         const glass = this.glass.apply(template, { place: atom => places[atom] ?? null, inkRgb: '@INK_RGB@', dark, surfaces });
         return `${glass}\n/* The tint over the wallpaper behind the overview. */\n#theme-my-gnome-overview-tint {\n  background-color: rgba(@OVERVIEW_RGB@, ${alpha}); }\n`;
     }

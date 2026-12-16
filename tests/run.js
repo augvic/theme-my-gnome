@@ -803,6 +803,8 @@ const glassChoices = synchronization.toolkits(Object.assign(appearances.create()
     check('the overview shows the wallpaper the extension puts behind it, tinted', /#overviewGroup \{\n  background-color: transparent; \}/.test(clearOverview)
         && clearOverview.includes('#theme-my-gnome-overview-tint {\n  background-color: rgba(30, 30, 46, 0.4); }')
         && !/@[A-Z_]+@/.test(clearOverview), clearOverview.slice(-300));
+    check('the gap between sliding workspaces stays solid in the scheme\'s background', clearOverview.includes('.workspace-animation {\n  background-color: #1e1e2e; }')
+        && shellTheme.stylesheet(clear, true).includes('.workspace-animation {\n  background-color: #1e1e2e; }'), clearOverview.match(/\n\.workspace-animation \{[^}]*\}/)?.[0]);
     check('app grid tiles shade the glass with the text', /\n\.grid-search-result:hover \{\n  color: #cdd6f4;\n  background-color: rgba\(205, 214, 244, 0\.07\); \}/.test(clearOverview)
         && /\n\.app-folder \{\n  color: #cdd6f4;\n  background-color: rgba\(205, 214, 244, 0\.12\); \}/.test(clearOverview)
         && /\n\.app-folder-dialog \{\n  background-color: rgba\(44, 45, 62, 0\.4\);/.test(clearOverview), clearOverview.match(/\n\.app-folder \{[^}]*\}/)?.[0]);

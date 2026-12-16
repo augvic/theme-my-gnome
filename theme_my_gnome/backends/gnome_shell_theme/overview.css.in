@@ -89,6 +89,11 @@
 #overviewGroup {
   background-color: @OVERVIEW@; }
 
+/* The gap between workspaces while they slide past each other. Solid even in a translucent scheme: the real
+   windows lie right behind it. */
+.workspace-animation {
+  background-color: @OVERVIEW@; }
+
 .search-section-content {
   background-color: @SURFACE@;
   color: @INK@; }
