@@ -70,7 +70,7 @@ You make the simple choices; Theme My GNOME makes the technical ones:
 
 ### Reopen an app with a custom launcher
 
-Go to **Settings → App restart rules** and add a rule. Enter the app's desktop ID (such as `chatgpt.desktop`), the absolute path of its running executable or script, or both. Enter the command that should reopen it after the theme is applied. Use quotes around paths or arguments with spaces. If the app already has an automatic restart, the rule supplies its launch command.
+Go to **Behavior → App restart rules** and add a rule. Enter the app's desktop ID (such as `chatgpt.desktop`), the absolute path of its running executable or script, or both. Enter the command that should reopen it after the theme is applied. Use quotes around paths or arguments with spaces. If the app already has an automatic restart, the rule supplies its launch command.
 
 A rule only runs when it finds the app's window or process. For apps and scripts that should also come back without a window, enable **Restart when running without a window** and use a command that starts them in the background.
 

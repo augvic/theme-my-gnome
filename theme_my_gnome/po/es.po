@@ -224,72 +224,80 @@ msgstr "Los botones, las selecciones y los iconos de carpetas usan este color en
 msgid "Any color"
 msgstr "Cualquier color"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:11
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:12
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts
+msgid "Behavior"
+msgstr "Comportamiento"
+
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts
+msgid "Dock"
+msgstr "Dock"
+
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:11
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:12
 msgid "Applications"
 msgstr "Aplicaciones"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:12
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:12
 msgid "Choose how GNOME shows your apps."
 msgstr "Elige cómo GNOME muestra tus aplicaciones."
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:14
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:14
 msgid "Menu in alphabetical order"
 msgstr "Menú en orden alfabético"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:15
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:15
 msgid "Sort the app grid alphabetically and keep your previous arrangement to restore later."
 msgstr "Ordena la cuadrícula de aplicaciones alfabéticamente y guarda tu organización anterior para restaurarla después."
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:22
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:22
 msgid "Start the session in the overview"
 msgstr "Iniciar la sesión en la vista general"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:23
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:23
 msgid "Open the overview as you log in, as GNOME does. Off, the desktop shows first."
 msgstr "Abre la vista general al iniciar sesión, como hace GNOME. Desactivado, primero se muestra el escritorio."
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:30
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:30
 msgid "Dash to Dock"
 msgstr "Dash to Dock"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:31
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:31
 msgid "Keep a dock with favorite and running apps visible on the desktop."
 msgstr "Mantén visible en el escritorio un dock con las aplicaciones favoritas y en ejecución."
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Dock position"
 msgstr "Posición del dock"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Left"
 msgstr "Izquierda"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Right"
 msgstr "Derecha"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Bottom"
 msgstr "Abajo"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:42
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:42
 msgid "Auto-hide"
 msgstr "Ocultar automáticamente"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:43
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:43
 msgid "Reveal the dock when the pointer reaches the screen edge."
 msgstr "Mostrar el dock cuando el puntero llega al borde de la pantalla."
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:50
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:50
 msgid "Icon size"
 msgstr "Tamaño de los iconos"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:58
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:58
 msgid "Dock corner radius"
 msgstr "Redondeo de las esquinas del dock"
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:59
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:59
 msgid "Set 0 for square corners."
 msgstr "Usa 0 para esquinas rectas."
 

@@ -6,26 +6,10 @@ import { DEFAULT_DOCK_RADIUS, MAX_DOCK_RADIUS } from '../../../models/index.js';
 import { choiceRow, draftPage, showChoice } from '../../page_kit/index.js';
 import { _ } from '../../../translation/index.js';
 
-/** App-grid sorting and Theme My GNOME's native, persistent GNOME Shell dock. */
-export function applicationsPage(context: PageContext): Adw.PreferencesPage {
-    const page = draftPage(context, _('Applications'), 'theme-my-gnome-applications-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Applications'), description: _('Choose how GNOME shows your apps.') });
-    const alphabetical = new Adw.SwitchRow({
-        title: _('Menu in alphabetical order'),
-        subtitle: _('Sort the app grid alphabetically and keep your previous arrangement to restore later.'),
-        active: context.draft.appearance.applications.alphabeticalMenu,
-    });
-    alphabetical.connect('notify::active', () => context.draft.edit(appearance => {
-        appearance.applications.alphabeticalMenu = alphabetical.active;
-    }));
-    const startInOverview = new Adw.SwitchRow({
-        title: _('Start the session in the overview'),
-        subtitle: _('Open the overview as you log in, as GNOME does. Off, the desktop shows first.'),
-        active: context.draft.appearance.applications.startInOverview,
-    });
-    startInOverview.connect('notify::active', () => context.draft.edit(appearance => {
-        appearance.applications.startInOverview = startInOverview.active;
-    }));
+/** Theme My GNOME's native, persistent GNOME Shell dock. */
+export function dockPage(context: PageContext): Adw.PreferencesPage {
+    const page = draftPage(context, _('Dock'), 'theme-my-gnome-dock-symbolic');
+    const group = new Adw.PreferencesGroup({ title: _('Dock') });
     const dock = new Adw.SwitchRow({
         title: _('Dash to Dock'),
         subtitle: _('Keep a dock with favorite and running apps visible on the desktop.'),
@@ -70,8 +54,6 @@ export function applicationsPage(context: PageContext): Adw.PreferencesPage {
         cornerRadius.sensitive = dock.active;
     };
     dock.connect('notify::active', setSensitivity);
-    group.add(alphabetical);
-    group.add(startInOverview);
     group.add(dock);
     group.add(position);
     group.add(autoHide);
@@ -79,8 +61,6 @@ export function applicationsPage(context: PageContext): Adw.PreferencesPage {
     group.add(cornerRadius);
     page.add(group);
     context.draft.connect('changed', () => {
-        alphabetical.active = context.draft.appearance.applications.alphabeticalMenu;
-        startInOverview.active = context.draft.appearance.applications.startInOverview;
         dock.active = context.draft.appearance.applications.dashToDock;
         showChoice(position, context.draft.appearance.applications.dockPosition);
         autoHide.active = context.draft.appearance.applications.dockAutoHide;

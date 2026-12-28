@@ -96,9 +96,9 @@ export function fillWindow(window: Adw.PreferencesWindow, root: Composition, log
         const backups = pages.backupsPage(context, root);
         refreshBackups = backups.refresh;
         const all = [
-            pages.colorSchemesPage(context, root), pages.accentPage(context), pages.applicationsPage(context), pages.topBarPage(context), pages.wallpaperPage(context, root, new Thumbnails(GLib.get_user_cache_dir(), pages.THUMBNAIL_WIDTH * 2, pages.THUMBNAIL_HEIGHT * 2)), pages.windowBordersPage(context, root),
+            pages.colorSchemesPage(context, root), pages.accentPage(context), pages.dockPage(context), pages.topBarPage(context), pages.wallpaperPage(context, root, new Thumbnails(GLib.get_user_cache_dir(), pages.THUMBNAIL_WIDTH * 2, pages.THUMBNAIL_HEIGHT * 2)), pages.windowBordersPage(context, root),
             pages.iconsPage(context, root), pages.cursorsPage(context, root), pages.fontsPage(context), pages.dialogsPage(context, root),
-            pages.profilesPage(context, root), backups.page, pages.settingsPage(context, root),
+            pages.profilesPage(context, root), backups.page, pages.behaviorPage(context, root), pages.settingsPage(context, root),
         ];
         const stack = new Adw.ViewStack({ vexpand: true });
         const tabs = new Gtk.Box({ spacing: 2 });

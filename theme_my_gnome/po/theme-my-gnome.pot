@@ -227,72 +227,80 @@ msgstr ""
 msgid "Any color"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:11
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:12
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts
+msgid "Behavior"
+msgstr ""
+
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts
+msgid "Dock"
+msgstr ""
+
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:11
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:12
 msgid "Applications"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:12
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:12
 msgid "Choose how GNOME shows your apps."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:14
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:14
 msgid "Menu in alphabetical order"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:15
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:15
 msgid "Sort the app grid alphabetically and keep your previous arrangement to restore later."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:22
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:22
 msgid "Start the session in the overview"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:23
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:23
 msgid "Open the overview as you log in, as GNOME does. Off, the desktop shows first."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:30
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:30
 msgid "Dash to Dock"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:31
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:31
 msgid "Keep a dock with favorite and running apps visible on the desktop."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Dock position"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Left"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Right"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:37
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:37
 msgid "Bottom"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:42
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:42
 msgid "Auto-hide"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:43
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:43
 msgid "Reveal the dock when the pointer reaches the screen edge."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:50
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:50
 msgid "Icon size"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:58
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:58
 msgid "Dock corner radius"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/applications_page/index.ts:59
+#: theme_my_gnome/preferences_window/pages/dock_page/index.ts:59
 msgid "Set 0 for square corners."
 msgstr ""
 
@@ -951,54 +959,54 @@ msgstr ""
 msgid "Could not save the ChatGPT theme"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:21
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:21
 msgid "App restart rules"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:22
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:22
 msgid "Choose which running apps or scripts to restart when applying a theme and how to start them again."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:24
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:24
 msgid "Add a restart rule"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:30
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:30
 msgid "New restart rule"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:32
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:32
 msgid "Application ID (for example, chatgpt.desktop)"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:33
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:33
 msgid "Absolute process or script path (optional with an app ID)"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:34
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:34
 msgid "Command to run after applying"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:35
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:35
 msgid "Restart when running without a window"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:40
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:40
 msgid "Remove"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:41
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:41
 msgid "Save rule"
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:51
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:51
 msgid "Enter an application ID or an absolute process or script path."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:55
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:55
 msgid "Enter a command that starts an executable program or script."
 msgstr ""
 
-#: theme_my_gnome/preferences_window/pages/settings_page/index.ts:61
+#: theme_my_gnome/preferences_window/pages/behavior_page/index.ts:61
 msgid "A rule already uses that application ID or process path."
 msgstr ""
