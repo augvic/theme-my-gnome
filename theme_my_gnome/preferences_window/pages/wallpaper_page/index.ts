@@ -79,7 +79,7 @@ export function wallpaperPage(context: PageContext, root: Composition, thumbnail
         });
     });
 
-    const options = new Adw.PreferencesGroup();
+    const options = new Adw.PreferencesGroup({ title: _('Picture options') });
     const fitRow = choiceRow(_('Picture fit'), WALLPAPER_FITS.map(fit => [fit, _(FIT_LABELS[fit])] as const), context.draft.appearance.wallpaper.fit, fit => context.draft.edit(appearance => {
         appearance.wallpaper.fit = fit as WallpaperFit;
     }));

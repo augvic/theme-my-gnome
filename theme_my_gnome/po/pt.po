@@ -648,6 +648,10 @@ msgid "Add a Picture"
 msgstr "Adicionar uma imagem"
 
 #: theme_my_gnome/preferences_window/pages/wallpaper_page/index.ts:83
+msgid "Picture options"
+msgstr "Opções da imagem"
+
+#: theme_my_gnome/preferences_window/pages/wallpaper_page/index.ts:83
 msgid "Picture fit"
 msgstr "Ajuste da imagem"
 
