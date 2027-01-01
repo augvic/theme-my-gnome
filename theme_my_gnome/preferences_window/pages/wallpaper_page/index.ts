@@ -18,7 +18,7 @@ const FIT_LABELS: Record<WallpaperFit, string> = { zoom: N_('Fill the screen'), 
 /** The desktop's picture and the lock screen's, from the pictures installed and the user's own. */
 export function wallpaperPage(context: PageContext, root: Composition, thumbnails: Thumbnails): Adw.PreferencesPage {
     const page = draftPage(context, _('Wallpaper'), 'theme-my-gnome-wallpaper-symbolic');
-    const gallery = new Adw.PreferencesGroup({ title: _('Desktop'), description: _('Pictures you add are kept with Theme My GNOME, so moving the original changes nothing.') });
+    const gallery = new Adw.PreferencesGroup({ title: _('Desktop') });
     const add = new Gtk.Button({ icon_name: 'list-add-symbolic', tooltip_text: _('Add a picture'), css_classes: ['flat'], valign: Gtk.Align.CENTER });
     gallery.header_suffix = add;
     const flow = new Gtk.FlowBox({ selection_mode: Gtk.SelectionMode.SINGLE, max_children_per_line: 4, min_children_per_line: 2, column_spacing: 8, row_spacing: 8, homogeneous: true });
@@ -85,7 +85,12 @@ export function wallpaperPage(context: PageContext, root: Composition, thumbnail
     }));
     options.add(fitRow);
     const same = new Adw.SwitchRow({ title: _('Lock screen uses the same picture'), active: !context.draft.appearance.wallpaper.lockScreen });
-    const lock = new Adw.ActionRow({ title: _('Lock screen picture'), subtitle: GLib.path_get_basename(context.draft.appearance.wallpaper.lockScreen || '') });
+    /** The row's title, with the chosen picture's file name once there is one. */
+    const lockTitle = () => {
+        const picture = context.draft.appearance.wallpaper.lockScreen;
+        return picture ? `${_('Lock screen picture')} · ${GLib.path_get_basename(picture)}` : _('Lock screen picture');
+    };
+    const lock = new Adw.ActionRow({ title: lockTitle() });
     const pick = new Gtk.Button({ label: _('Choose…'), valign: Gtk.Align.CENTER });
     lock.add_suffix(pick);
     lock.visible = !same.active;
@@ -105,7 +110,7 @@ export function wallpaperPage(context: PageContext, root: Composition, thumbnail
                     context.draft.edit(appearance => {
                         appearance.wallpaper.lockScreen = stored;
                     });
-                    lock.subtitle = GLib.path_get_basename(stored);
+                    lock.title = lockTitle();
                 }
             } catch {
                 // Cancelled.
@@ -120,7 +125,7 @@ export function wallpaperPage(context: PageContext, root: Composition, thumbnail
         refill();
         showChoice(fitRow, context.draft.appearance.wallpaper.fit);
         same.active = !context.draft.appearance.wallpaper.lockScreen;
-        lock.subtitle = GLib.path_get_basename(context.draft.appearance.wallpaper.lockScreen || '');
+        lock.title = lockTitle();
     });
     page.connect('map', () => {
         if (shown)

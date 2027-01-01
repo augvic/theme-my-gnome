@@ -7,14 +7,12 @@ import { draftPage, keepScroll, refill, swatch } from '../../page_kit/index.js';
 import type { PageContext } from '../../page_kit/index.js';
 import { openSchemeEditor } from './scheme_editor/index.js';
 import type { SchemeSource } from './scheme_editor/index.js';
-import { _, N_ } from '../../../translation/index.js';
-
-const KIND_LABELS = { adwaita: N_('GNOME'), kde: N_('KDE color scheme'), custom: N_('Your own scheme') } as const;
+import { _ } from '../../../translation/index.js';
 
 /** One color scheme for the whole desktop: it dresses GTK and Qt apps alike and decides light or dark. */
 export function colorSchemesPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Color Schemes'), 'theme-my-gnome-schemes-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Color Scheme'), description: _('GTK and Qt apps share it; its background decides light or dark.') });
+    const group = new Adw.PreferencesGroup({ title: _('Color Scheme') });
     const create = new Gtk.Button({ icon_name: 'list-add-symbolic', tooltip_text: _('New color scheme'), css_classes: ['flat'], valign: Gtk.Align.CENTER });
     const schemes = root.catalogs.colorSchemes;
     const current = () => schemes.find(context.draft.appearance.themes.colorScheme);
@@ -41,7 +39,7 @@ export function colorSchemesPage(context: PageContext, root: Composition): Adw.P
             chosen.active = true;
     };
     const row = (entry: ColorSchemeEntry, leader: Gtk.CheckButton | null): [Adw.ActionRow, Gtk.CheckButton] => {
-        const action = new Adw.ActionRow({ title: entry.name, subtitle: [_(KIND_LABELS[entry.kind]), entry.dark ? _('Dark') : _('Light'), ...(entry.colors.translucent ? [_('Translucent')] : [])].join(' · ') });
+        const action = new Adw.ActionRow({ title: `${entry.name} · ${entry.dark ? _('Dark') : _('Light')}` });
         const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER });
         if (leader !== null)
             check.set_group(leader);

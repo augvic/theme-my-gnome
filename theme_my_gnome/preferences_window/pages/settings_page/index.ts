@@ -15,11 +15,11 @@ const LANGUAGE_CHOICES = [
 const REOPEN_CHOICES = [['ask', N_('Ask each time')], ['always', N_('Always')], ['never', N_('Never')]] as const;
 
 /**
- * One add-on: what it does, and either that it is installed or a button that installs it. Installing asks for the
+ * One add-on: its name, and either that it is installed or a button that installs it. Installing asks for the
  * administrator password for a package; an extension starts at the next login.
  */
 function addOnRow(context: PageContext, root: Composition, addOn: AddOn, installed: boolean): Adw.ActionRow {
-    const row = new Adw.ActionRow({ title: _(addOn.name), subtitle: _(addOn.description) });
+    const row = new Adw.ActionRow({ title: _(addOn.name) });
     const done = new Gtk.Label({ label: _('Installed'), css_classes: ['dim-label'], valign: Gtk.Align.CENTER });
     const install = new Gtk.Button({ label: _('Install'), valign: Gtk.Align.CENTER });
     row.add_suffix(installed ? done : install);
@@ -51,10 +51,10 @@ export function settingsPage(context: PageContext, root: Composition): Adw.Prefe
 
     const language = new Adw.PreferencesGroup({ title: _('Language') });
     language.add(choiceRow(_('Interface language'), LANGUAGE_CHOICES.map(([value, label]) => [value, value === '' ? _(label) : label] as const), preferences.language(),
-        code => preferences.setLanguage(code), _('Applies right away, here and in the top bar menu')));
+        code => preferences.setLanguage(code)));
     page.add(language);
 
-    const switching = new Adw.PreferencesGroup({ title: _('Quick Switch'), description: _('Press the shortcut to switch profiles, like Alt+Tab; press it again to move on.') });
+    const switching = new Adw.PreferencesGroup({ title: _('Quick Switch') });
     const quick = preferences.quickSwitch();
     const enabled = new Adw.SwitchRow({ title: _('Switch with a shortcut'), active: quick.enabled });
     const shortcut = new Adw.EntryRow({ title: _('Shortcut'), text: quick.shortcut, show_apply_button: true, sensitive: quick.enabled });
@@ -71,13 +71,12 @@ export function settingsPage(context: PageContext, root: Composition): Adw.Prefe
     shortcut.connect('apply', saveShortcut);
     switching.add(enabled);
     switching.add(shortcut);
-    switching.add(choiceRow(_('Reopen apps'), REOPEN_CHOICES.map(([value, label]) => [value, _(label)] as const), preferences.reopenApps(), choice => preferences.setReopenApps(choice as 'ask' | 'always' | 'never'),
-        _('Apps that only show a new look once they start again')));
+    switching.add(choiceRow(_('Reopen apps'), REOPEN_CHOICES.map(([value, label]) => [value, _(label)] as const), preferences.reopenApps(), choice => preferences.setReopenApps(choice as 'ask' | 'always' | 'never')));
     page.add(switching);
 
     if (root.displayManager.supportsAppearance) {
-        const login = new Adw.PreferencesGroup({ title: _('Login Screen'), description: _('The login screen takes the look too, which needs the administrator password.') });
-        const unattended = new Adw.SwitchRow({ title: _('Update without asking for the password'), subtitle: _('Asks for it once, to allow this'), active: preferences.loginScreenUnattended() });
+        const login = new Adw.PreferencesGroup({ title: _('Login Screen') });
+        const unattended = new Adw.SwitchRow({ title: _('Update without asking for the password'), active: preferences.loginScreenUnattended() });
         unattended.connect('notify::active', () => {
             if (unattended.active === preferences.loginScreenUnattended())
                 return;
@@ -88,7 +87,7 @@ export function settingsPage(context: PageContext, root: Composition): Adw.Prefe
         page.add(login);
     }
 
-    const addOns = new Adw.PreferencesGroup({ title: _('Add-ons'), description: _('Extensions made to go with Theme My GNOME, and components it can do more with.') });
+    const addOns = new Adw.PreferencesGroup({ title: _('Add-ons') });
     for (const { addOn, installed } of root.catalogs.addOns.extensionStates())
         addOns.add(addOnRow(context, root, addOn, installed));
     for (const addOn of root.catalogs.addOns.missing().filter(candidate => candidate.kind === 'package'))

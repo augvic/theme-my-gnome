@@ -2136,7 +2136,7 @@ const { AppProcesses } = await import(`file://${root}/environment/index.js`);
 
     const refused = new FakeRunner(126);
     const install = new actions.InstallAddOns(installerFor('ID=arch\n', refused), new ExtensionInstaller(refused, files, `${rootDirectory}/downloads`));
-    const results = await install.execute([{ key: 'adw-gtk3', name: 'adw-gtk3', description: '', kind: 'package' }, { key: 'tile-my-gnome@augvic', name: 'Tile My GNOME', description: '', kind: 'release' }]);
+    const results = await install.execute([{ key: 'adw-gtk3', name: 'adw-gtk3', kind: 'package' }, { key: 'tile-my-gnome@augvic', name: 'Tile My GNOME', kind: 'release' }]);
     same('each add-on gets its own result', results.map(result => [result.label, result.succeeded, result.message]),
         [['adw-gtk3', false, 'The administrator password was not given.'], ['Tile My GNOME', false, 'Could not download it: no release found.']]);
     const fetched = new FakeRunner();

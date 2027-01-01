@@ -15,15 +15,12 @@ export function backupsPage(context: PageContext, root: Composition): { page: Ad
     const { actions } = root;
     const shell = new ShellClient();
     let restoring = false;
-    const group = new Adw.PreferencesGroup({
-        title: _('Backups'),
-        description: _('A backup is taken before each apply. The 10 newest backups are kept.'),
-    });
+    const group = new Adw.PreferencesGroup({ title: _('Backups') });
     page.add(group);
     let rows: Gtk.Widget[] = [];
     const when = (createdAt: string) => GLib.DateTime.new_from_iso8601(createdAt, GLib.TimeZone.new_local())?.format('%x %X') ?? createdAt;
     const row = (backup: BackupEntry): Adw.ActionRow => {
-        const action = new Adw.ActionRow({ title: backup.label, subtitle: when(backup.createdAt) });
+        const action = new Adw.ActionRow({ title: `${backup.label} · ${when(backup.createdAt)}` });
         const restore = new Gtk.Button({ label: _('Restore'), valign: Gtk.Align.CENTER });
         restore.connect('clicked', () => {
             const dialog = new Adw.AlertDialog({ heading: _('Restore this backup?'), body: _('The desktop will fade out while the saved settings are restored. Apps that need to restart will reopen. Save any unsaved work before continuing.') });

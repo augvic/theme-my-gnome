@@ -10,9 +10,9 @@ export const TILE_MY_GNOME = 'tile-my-gnome@augvic';
  * colors, Tray My GNOME keeps its gap between the top bar's islands and Grid My GNOME floats the dash it blurs.
  */
 export const EXTENSION_ADD_ONS: readonly AddOn[] = [
-    { key: TILE_MY_GNOME, name: 'Tile My GNOME', description: N_('Tiled windows, and window border colors'), kind: 'release' },
-    { key: 'tray-my-gnome@augvic', name: 'Tray My GNOME', description: N_('A system tray for app icons, their size, gaps and colors'), kind: 'release' },
-    { key: 'grid-my-gnome@augvic', name: 'Grid My GNOME', description: N_('A grid of workspaces, and the dash floating over the overview'), kind: 'release' },
+    { key: TILE_MY_GNOME, name: 'Tile My GNOME', kind: 'release' },
+    { key: 'tray-my-gnome@augvic', name: 'Tray My GNOME', kind: 'release' },
+    { key: 'grid-my-gnome@augvic', name: 'Grid My GNOME', kind: 'release' },
 ];
 
 /** Where an extension add-on's latest release is: its repository is named after it. */
@@ -37,13 +37,13 @@ export class AddOns {
         const qtApps = this.qtThemeBuilder.installed().size > 0;
         const qtDevelopment = this.qtThemeBuilder.missingDevelopment();
         const candidates: [AddOn, boolean][] = [
-            [{ key: 'fontconfig', name: N_('Fontconfig'), description: N_('Font cache and font selection on the login screen'), kind: 'package' }, !this.packageInstaller.hasProgram('fc-cache') || !this.packageInstaller.hasProgram('fc-list')],
-            [{ key: 'gtk-update-icon-cache', name: N_('GTK icon cache utility'), description: N_('Refresh custom icon themes so GTK apps can find them'), kind: 'package' }, !this.packageInstaller.hasProgram('gtk-update-icon-cache')],
-            [{ key: 'cmake', name: N_('CMake'), description: N_('Build Theme My GNOME’s Qt support for installed Qt apps'), kind: 'package' }, qtApps && !this.packageInstaller.hasProgram('cmake')],
-            [{ key: 'cxx-compiler', name: N_('C++ compiler'), description: N_('Build Theme My GNOME’s Qt support for installed Qt apps'), kind: 'package' }, qtApps && !this.packageInstaller.hasProgram('c++')],
-            [{ key: 'qt6-dev', name: N_('Qt 6 development files'), description: N_('Build Theme My GNOME’s Qt support for installed Qt 6 apps'), kind: 'package' }, qtDevelopment.includes(6)],
-            [{ key: 'qt5-dev', name: N_('Qt 5 development files'), description: N_('Build Theme My GNOME’s Qt support for installed Qt 5 apps'), kind: 'package' }, qtDevelopment.includes(5)],
-            [{ key: 'adw-gtk3', name: 'adw-gtk3', description: N_('Color schemes on GTK 3 apps, changing their look while they are open'), kind: 'package' }, this.gtkThemes.find('adw-gtk3') === null],
+            [{ key: 'fontconfig', name: N_('Fontconfig'), kind: 'package' }, !this.packageInstaller.hasProgram('fc-cache') || !this.packageInstaller.hasProgram('fc-list')],
+            [{ key: 'gtk-update-icon-cache', name: N_('GTK icon cache utility'), kind: 'package' }, !this.packageInstaller.hasProgram('gtk-update-icon-cache')],
+            [{ key: 'cmake', name: N_('CMake'), kind: 'package' }, qtApps && !this.packageInstaller.hasProgram('cmake')],
+            [{ key: 'cxx-compiler', name: N_('C++ compiler'), kind: 'package' }, qtApps && !this.packageInstaller.hasProgram('c++')],
+            [{ key: 'qt6-dev', name: N_('Qt 6 development files'), kind: 'package' }, qtDevelopment.includes(6)],
+            [{ key: 'qt5-dev', name: N_('Qt 5 development files'), kind: 'package' }, qtDevelopment.includes(5)],
+            [{ key: 'adw-gtk3', name: 'adw-gtk3', kind: 'package' }, this.gtkThemes.find('adw-gtk3') === null],
             ...this.extensionStates().map(({ addOn, installed }): [AddOn, boolean] => [addOn, !installed]),
         ];
         return candidates.filter(([addOn, absent]) => absent && (addOn.kind !== 'package' || this.packageInstaller.canInstall(addOn.key))).map(([addOn]) => addOn);

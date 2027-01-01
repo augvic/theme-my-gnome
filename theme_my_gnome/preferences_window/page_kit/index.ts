@@ -69,7 +69,6 @@ export function keepScroll(page: Gtk.Widget, change: () => void): void {
 export interface RadioChoice {
     readonly value: string;
     readonly title: string;
-    readonly subtitle?: string;
     /** A picture shown before the title. */
     readonly thumbnail?: () => Gtk.Widget;
 }
@@ -87,7 +86,7 @@ export function radioList(choices: readonly RadioChoice[], selected: string, cho
     let leader: Gtk.CheckButton | null = null;
     const checks = new Map<string, Gtk.CheckButton>();
     const rows = choices.map(choice => {
-        const row = new Adw.ActionRow({ title: choice.title, subtitle: choice.subtitle ?? '' });
+        const row = new Adw.ActionRow({ title: choice.title });
         const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER });
         if (leader !== null)
             check.set_group(leader);
@@ -125,8 +124,8 @@ export function showChoice(row: Adw.ComboRow, value: string): void {
 }
 
 /** A combo row over labelled values, calling back with the value chosen. */
-export function choiceRow(title: string, choices: readonly (readonly [string, string])[], selected: string, chosen: (value: string) => void, subtitle = ''): Adw.ComboRow {
-    const row = new Adw.ComboRow({ title, subtitle, model: Gtk.StringList.new(choices.map(([, label]) => label)) });
+export function choiceRow(title: string, choices: readonly (readonly [string, string])[], selected: string, chosen: (value: string) => void): Adw.ComboRow {
+    const row = new Adw.ComboRow({ title, model: Gtk.StringList.new(choices.map(([, label]) => label)) });
     row.selected = Math.max(0, choices.findIndex(([value]) => value === selected));
     choiceSetters.set(row, value => {
         selected = value;

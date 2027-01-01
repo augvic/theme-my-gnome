@@ -13,10 +13,7 @@ type Field = 'focused' | 'unfocused';
 /** The borders Tile My GNOME draws around windows: one color, or a gradient of several. */
 export function windowBordersPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Window Borders'), 'theme-my-gnome-borders-symbolic');
-    const corners = new Adw.PreferencesGroup({
-        title: _('Window Corners'),
-        description: _('Set the app window rounding in pixels (0 = square). The value is sent to Tile My GNOME, which applies it.'),
-    });
+    const corners = new Adw.PreferencesGroup({ title: _('Window Corners') });
     const radius = new Adw.SpinRow({
         title: _('Window rounding'),
         digits: 0,
@@ -38,23 +35,21 @@ export function windowBordersPage(context: PageContext, root: Composition): Adw.
     };
     context.draft.connect('replaced', refreshRadius);
 
-    if (!root.tileSettings.isAvailable()) {
-        page.add(new Adw.PreferencesGroup({ title: _('Window Borders'), description: _('Install Tile My GNOME to apply window rounding and draw colored borders.') }));
+    if (!root.tileSettings.isAvailable())
         return page;
-    }
-    const sections = ([['focused', _('Focused window'), _('The window you are typing in.')], ['unfocused', _('Other windows'), _('Every window that is not focused.')]] as const)
-        .map(([field, title, description]) => section(context, field, title, description));
+    const sections = ([['focused', _('Focused window')], ['unfocused', _('Other windows')]] as const)
+        .map(([field, title]) => section(context, field, title));
     for (const group of sections)
         page.add(group.group);
     context.draft.connect('replaced', () => sections.forEach(group => group.refresh()));
     return page;
 }
 
-function section(context: PageContext, field: Field, title: string, description: string) {
-    const group = new Adw.PreferencesGroup({ title, description });
+function section(context: PageContext, field: Field, title: string) {
+    const group = new Adw.PreferencesGroup({ title });
     const accent = new Gtk.Button({ label: _('Use the accent color'), css_classes: ['flat'], valign: Gtk.Align.CENTER });
     group.header_suffix = accent;
-    const row = new Adw.ActionRow({ title: _('Colors'), subtitle: _('Several colors make a gradient') });
+    const row = new Adw.ActionRow({ title: _('Colors') });
     const box = new Gtk.Box({ spacing: 6, valign: Gtk.Align.CENTER });
     row.add_suffix(box);
     group.add(row);

@@ -8,7 +8,7 @@ import { _ } from '../../../translation/index.js';
 /** Which toolkit draws the open and save dialogs apps ask the desktop for. */
 export function dialogsPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Dialogs'), 'theme-my-gnome-dialogs-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('File Dialogs'), description: _('Apps that ask the desktop for their open and save dialogs, Flatpaks included, get them from here.') });
+    const group = new Adw.PreferencesGroup({ title: _('File Dialogs') });
     const backends = root.catalogs.portalBackends;
     const choices = backends.dialogProviders().map(backend => ({ value: backend.name, title: backends.label(backend.name) }));
     const list = radioList(choices, context.draft.appearance.portals.default, name => context.draft.edit(appearance => {

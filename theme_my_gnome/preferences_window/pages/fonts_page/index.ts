@@ -42,7 +42,7 @@ export function fontsPage(context: PageContext): Adw.PreferencesPage {
         for (const group of groups.splice(0))
             page.remove(group);
         const fonts = context.draft.appearance.fonts;
-        const system = new Adw.PreferencesGroup({ title: _('Fonts'), description: _('GTK, Qt and GNOME Shell use them alike.') });
+        const system = new Adw.PreferencesGroup({ title: _('Fonts') });
         for (const [field, title, monospace] of SYSTEM_FONTS) {
             const row = new Adw.ActionRow({ title: _(title) });
             row.add_suffix(fontButton(fonts[field], monospace, font => edit(appearance => {
@@ -62,7 +62,7 @@ export function fontsPage(context: PageContext): Adw.PreferencesPage {
         rendering.add(choiceRow(_('Hinting'), HINTING.map(value => [value, _(HINTING_LABELS[value])] as const), fonts.hinting, value => edit(appearance => {
             appearance.fonts.hinting = value as Hinting;
         })));
-        const terminals = new Adw.PreferencesGroup({ title: _('Terminals'), description: _('Terminals that keep their own font settings. Off leaves a terminal as it is.') });
+        const terminals = new Adw.PreferencesGroup({ title: _('Terminals') });
         for (const [application, title] of TERMINALS) {
             const current = fonts.appFonts.find(entry => entry.application === application);
             const row = new Adw.ExpanderRow({ title, show_enable_switch: true, enable_expansion: current !== undefined });

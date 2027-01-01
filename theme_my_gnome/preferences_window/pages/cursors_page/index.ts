@@ -29,7 +29,7 @@ function pointerOf(root: Composition, theme: string): Gtk.Widget {
 /** The cursor theme and its size, used by GNOME, GTK, Qt and apps alike. */
 export function cursorsPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Cursors'), 'theme-my-gnome-cursors-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Cursor'), description: _('Every app, Qt and Flatpak included, uses the same cursor.') });
+    const group = new Adw.PreferencesGroup({ title: _('Cursor') });
     const sizeGroup = new Adw.PreferencesGroup({ title: _('Size') });
     let sizeRow: Adw.ComboRow | null = null;
     const showSizes = () => {

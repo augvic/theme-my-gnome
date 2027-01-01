@@ -26,7 +26,7 @@ function folderOf(family: IconFamily): Gtk.Widget {
 /** The icon theme, chosen as a family: its light or dark member follows the color scheme. */
 export function iconsPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Icons'), 'theme-my-gnome-icons-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Icon Theme'), description: _('The light or dark version follows the color scheme; folders take the accent color.') });
+    const group = new Adw.PreferencesGroup({ title: _('Icon Theme') });
     const families = root.catalogs.iconFamilies.available();
     const list = radioList(families.map(family => ({ value: family.name, title: family.name, thumbnail: () => folderOf(family) })), context.draft.appearance.icons.theme, name => context.draft.edit(appearance => {
         appearance.icons.theme = name;

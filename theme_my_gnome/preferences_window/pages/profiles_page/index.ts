@@ -12,7 +12,7 @@ export function profilesPage(context: PageContext, root: Composition): Adw.Prefe
     const page = draftPage(context, _('Profiles'), 'theme-my-gnome-profiles-symbolic');
     const { actions, preferences } = root;
 
-    const current = new Adw.PreferencesGroup({ title: _('This Look'), description: _('Save it to switch to it later with the shortcut.') });
+    const current = new Adw.PreferencesGroup({ title: _('This Look') });
     const name = new Adw.EntryRow({ title: _('Name'), text: context.draft.appearance.name, show_apply_button: true });
     name.connect('apply', () => context.draft.edit(appearance => {
         appearance.name = name.text.trim() || 'Untitled';
@@ -55,7 +55,7 @@ export function profilesPage(context: PageContext, root: Composition): Adw.Prefe
     page.add(saved);
     let rows: Gtk.Widget[] = [];
     const row = (profile: ProfileEntry): Adw.ActionRow => {
-        const action = new Adw.ActionRow({ title: profile.name, subtitle: profile.path === preferences.currentProfile() ? _('In use') : '' });
+        const action = new Adw.ActionRow({ title: profile.path === preferences.currentProfile() ? `${profile.name} · ${_('In use')}` : profile.name });
         const buttons: [string, string, () => void][] = [
             ['document-edit-symbolic', _('Load to edit or apply'), () => {
                 const appearance = context.attempt(() => actions.loadProfile.execute(profile));

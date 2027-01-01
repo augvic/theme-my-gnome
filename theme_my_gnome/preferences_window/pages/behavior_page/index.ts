@@ -9,10 +9,7 @@ import type { PageContext } from '../../page_kit/index.js';
 import { _ } from '../../../translation/index.js';
 
 function restartRulesGroup(context: PageContext, preferences: Preferences): Adw.PreferencesGroup {
-    const group = new Adw.PreferencesGroup({
-        title: _('App restart rules'),
-        description: _('Choose which running apps or scripts to restart when applying a theme and how to start them again.'),
-    });
+    const group = new Adw.PreferencesGroup({ title: _('App restart rules') });
     const add = new Gtk.Button({ icon_name: 'list-add-symbolic', tooltip_text: _('Add a restart rule'), valign: Gtk.Align.CENTER });
     group.set_header_suffix(add);
     let rules = preferences.appRestartRules();
@@ -77,10 +74,9 @@ function restartRulesGroup(context: PageContext, preferences: Preferences): Adw.
 /** How GNOME behaves: the app grid's order, what a session starts in, and which apps restart with a theme. */
 export function behaviorPage(context: PageContext, root: Composition): Adw.PreferencesPage {
     const page = draftPage(context, _('Behavior'), 'theme-my-gnome-behavior-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Applications'), description: _('Choose how GNOME shows your apps.') });
+    const group = new Adw.PreferencesGroup({ title: _('Applications') });
     const alphabetical = new Adw.SwitchRow({
         title: _('Menu in alphabetical order'),
-        subtitle: _('Sort the app grid alphabetically and keep your previous arrangement to restore later.'),
         active: context.draft.appearance.applications.alphabeticalMenu,
     });
     alphabetical.connect('notify::active', () => context.draft.edit(appearance => {
@@ -88,7 +84,6 @@ export function behaviorPage(context: PageContext, root: Composition): Adw.Prefe
     }));
     const startInOverview = new Adw.SwitchRow({
         title: _('Start the session in the overview'),
-        subtitle: _('Open the overview as you log in, as GNOME does. Off, the desktop shows first.'),
         active: context.draft.appearance.applications.startInOverview,
     });
     startInOverview.connect('notify::active', () => context.draft.edit(appearance => {

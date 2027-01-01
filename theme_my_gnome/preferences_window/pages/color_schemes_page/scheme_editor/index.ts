@@ -9,10 +9,10 @@ import type { PageContext } from '../../../page_kit/index.js';
 import { _, N_ } from '../../../../translation/index.js';
 
 const COLOR_ROWS = [
-    ['background', N_('Window background'), N_('Behind everything in a window')],
-    ['surface', N_('Content'), N_('Lists, text fields and views')],
-    ['header', N_('Header bars'), N_('Title bars and toolbars')],
-    ['text', N_('Text'), N_('Must stand out against the background')],
+    ['background', N_('Window background')],
+    ['surface', N_('Content')],
+    ['header', N_('Header bars')],
+    ['text', N_('Text')],
 ] as const;
 
 /** What the editor starts from: a scheme of the user's, one of the others to change, or a new one built on a scheme. */
@@ -58,7 +58,7 @@ export function openSchemeEditor(context: PageContext, schemes: ColorSchemes, sa
     };
 
     if (source.kind === 'new') {
-        const based = new Adw.PreferencesGroup({ description: _('Starts with the colors of the scheme chosen here.') });
+        const based = new Adw.PreferencesGroup();
         const entries = schemes.available();
         const model = Gtk.StringList.new(entries.map(entry => entry.name));
         const base = new Adw.ComboRow({ title: _('Based on'), model });
@@ -72,9 +72,9 @@ export function openSchemeEditor(context: PageContext, schemes: ColorSchemes, sa
         page.add(based);
     }
 
-    const colors = new Adw.PreferencesGroup({ title: _('Colors'), description: _('The accent color is chosen apart, for every scheme.') });
-    for (const [key, title, subtitle] of COLOR_ROWS) {
-        const row = new Adw.ActionRow({ title: _(title), subtitle: _(subtitle) });
+    const colors = new Adw.PreferencesGroup({ title: _('Colors') });
+    for (const [key, title] of COLOR_ROWS) {
+        const row = new Adw.ActionRow({ title: _(title) });
         const picker = colorButton(values[key], _(title), color => {
             values[key] = color;
         });
@@ -84,7 +84,7 @@ export function openSchemeEditor(context: PageContext, schemes: ColorSchemes, sa
         colors.add(row);
     }
     page.add(colors);
-    const glass = new Adw.PreferencesGroup({ title: _('Translucency'), description: _('Backgrounds let the desktop show through; text always stays solid.') });
+    const glass = new Adw.PreferencesGroup({ title: _('Translucency') });
     for (const [key, title, minimum] of [['opacity', _('Opacity'), 30], ['blur', _('Blur'), 0]] as const) {
         const row = new Adw.SpinRow({ title, adjustment: new Gtk.Adjustment({ lower: minimum, upper: 100, step_increment: 5, page_increment: 10, value: values[key] }) });
         row.connect('notify::value', () => {

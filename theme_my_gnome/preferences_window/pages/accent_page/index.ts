@@ -9,7 +9,7 @@ import { _ } from '../../../translation/index.js';
 /** The accent color, applied directly to GNOME Shell and to GTK, Qt and generated folder icons. */
 export function accentPage(context: PageContext): Adw.PreferencesPage {
     const page = draftPage(context, _('Accent Color'), 'theme-my-gnome-accent-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Accent Color'), description: _('Buttons, selections and folder icons use this color in GTK and Qt apps. GNOME Shell uses it directly.') });
+    const group = new Adw.PreferencesGroup({ title: _('Accent Color') });
     const choose = (color: string) => context.draft.edit(appearance => {
         appearance.colors.accent = color;
     });

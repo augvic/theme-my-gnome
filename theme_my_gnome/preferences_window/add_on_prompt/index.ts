@@ -16,7 +16,7 @@ export function offerAddOns(context: PageContext, root: Composition): void {
         return;
     const group = new Adw.PreferencesGroup();
     const switches = offered.map(addOn => {
-        const row = new Adw.SwitchRow({ title: _(addOn.name), subtitle: _(addOn.description), active: true });
+        const row = new Adw.SwitchRow({ title: _(addOn.name), active: true });
         group.add(row);
         return row;
     });

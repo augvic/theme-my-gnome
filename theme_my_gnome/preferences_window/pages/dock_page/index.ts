@@ -12,7 +12,6 @@ export function dockPage(context: PageContext): Adw.PreferencesPage {
     const group = new Adw.PreferencesGroup({ title: _('Dock') });
     const dock = new Adw.SwitchRow({
         title: _('Dash to Dock'),
-        subtitle: _('Keep a dock with favorite and running apps visible on the desktop.'),
         active: context.draft.appearance.applications.dashToDock,
     });
     dock.connect('notify::active', () => context.draft.edit(appearance => {
@@ -24,7 +23,6 @@ export function dockPage(context: PageContext): Adw.PreferencesPage {
         }));
     const autoHide = new Adw.SwitchRow({
         title: _('Auto-hide'),
-        subtitle: _('Reveal the dock when the pointer reaches the screen edge.'),
         active: context.draft.appearance.applications.dockAutoHide,
     });
     autoHide.connect('notify::active', () => context.draft.edit(appearance => {
@@ -40,7 +38,6 @@ export function dockPage(context: PageContext): Adw.PreferencesPage {
     }));
     const cornerRadius = new Adw.SpinRow({
         title: _('Dock corner radius'),
-        subtitle: _('Set 0 for square corners.'),
         adjustment: new Gtk.Adjustment({ lower: 0, upper: MAX_DOCK_RADIUS, step_increment: 1, page_increment: 4, value: context.draft.appearance.applications.dockRadius ?? DEFAULT_DOCK_RADIUS }),
         digits: 0,
     });

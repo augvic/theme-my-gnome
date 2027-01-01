@@ -2,6 +2,5 @@
 export interface AddOn {
     readonly key: string;
     readonly name: string;
-    readonly description: string;
     readonly kind: 'package' | 'release';
 }

@@ -9,11 +9,10 @@ import { _ } from '../../../translation/index.js';
 /** GNOME Shell's top bar: floating clear of the screen's edges, its corners, its height, and floating islands. */
 export function topBarPage(context: PageContext): Adw.PreferencesPage {
     const page = draftPage(context, _('Top Bar'), 'theme-my-gnome-top-bar-symbolic');
-    const group = new Adw.PreferencesGroup({ title: _('Top Bar'), description: _('Choose how GNOME’s top bar looks.') });
+    const group = new Adw.PreferencesGroup({ title: _('Top Bar') });
     const topBar = () => context.draft.appearance.topBar;
     const floating = new Adw.SwitchRow({
         title: _('Floating'),
-        subtitle: _('Hold the bar in from the screen’s edges, with rounded corners.'),
         active: topBar().floating,
     });
     floating.connect('notify::active', () => context.draft.edit(appearance => {
@@ -21,7 +20,6 @@ export function topBarPage(context: PageContext): Adw.PreferencesPage {
     }));
     const islands = new Adw.SwitchRow({
         title: _('Floating islands'),
-        subtitle: _('Draw the background only behind Activities, the clock and the status icons, held in from the screen’s edges.'),
         active: topBar().islands,
     });
     islands.connect('notify::active', () => context.draft.edit(appearance => {
@@ -29,7 +27,6 @@ export function topBarPage(context: PageContext): Adw.PreferencesPage {
     }));
     const radius = new Adw.SpinRow({
         title: _('Corner radius'),
-        subtitle: _('For the floating bar or its islands. Set 0 for square corners.'),
         adjustment: new Gtk.Adjustment({ lower: 0, upper: MAX_TOP_BAR_RADIUS, step_increment: 1, page_increment: 4, value: topBar().radius }),
         digits: 0,
     });
@@ -38,7 +35,6 @@ export function topBarPage(context: PageContext): Adw.PreferencesPage {
     }));
     const height = new Adw.SpinRow({
         title: _('Height'),
-        subtitle: _('How tall the bar is, in pixels.'),
         adjustment: new Gtk.Adjustment({ lower: MIN_TOP_BAR_HEIGHT, upper: MAX_TOP_BAR_HEIGHT, step_increment: 1, page_increment: 4, value: topBar().height }),
         digits: 0,
     });
